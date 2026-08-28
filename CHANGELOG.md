@@ -1,67 +1,79 @@
 # Changelog
 
-*Versions 2.1–2.4 were developed on two parallel branches — one adding capability, one
-preparing the public release — merged at 2.4, with the listing branch landing at 2.6 — the first public release. Entries
-below are ordered by content.*
+*Versions 2.1–2.3.2 were developed on two parallel branches — one adding capability, one
+preparing the public release — merged at 2.4. Entries below are ordered by content.*
 
-## 2.6 — first public release
+## 2.6 — HW/SW baseline listings
 
-- **HW/SW baseline listing ingestion.** Documented hardware and software listings
-  (`.xlsx` / `.csv` / `.tsv`, combined or separate) are recognized alongside scan exports
-  and merged into one dataset. Columns map by alias rather than position, the header row is
-  located past title banners, duplicate headers merge, and the hardware/software type column
-  is honored when named, detected from data values when unnamed, with a per-row heuristic as
-  final fallback. Workbooks route per worksheet, so a file carrying both intel and a listing
-  lands correctly.
-- **Conservative merging with provenance.** Hardware rows enrich the Asset Inventory
-  (manufacturer, model, serial, location, plus facility / CI-rack / drawing / interconnect);
-  software rows join the Software Listing. Listings fill blanks and never overwrite scan
-  evidence or manual edits — disagreements surface as flagged conflicts. Every row is tagged
-  scan / listing / both / manual, carried through consolidation, sessions, and exports.
-- **Software reconciliation** on the Reconciliation tab and in its export: version drift,
-  detected-but-not-listed, listed-but-never-confirmed. Hardware that never scans feeds asset
-  reconciliation automatically.
-- **eMASS hardware baseline rewritten** to draw from the merged inventory rather than scan
-  hosts alone, so non-scanning assets make the baseline. Both eMASS exports carry provenance.
-- Listing software joins the threat-intel watchlist; four new readiness checks.
-- Fixed: product names carrying a bare architecture suffix (`Wireshark 4.2.5 64-bit`) failed
-  to match their listing entry, so an approval decision recorded against the listed name did
-  not attach to the installed product. Bracketed suffixes were already handled; bare ones now
-  are too.
+Documented hardware/software baselines now ingest alongside scans and land in the same
+picture as scan evidence and threat intel. Previously the three data sources could not
+appear in one report at all.
 
-## 2.5.1
+- **Listing ingestion** — `.xlsx` / CSV / TSV baselines drop onto the same zone as scans.
+  Columns map by name through a new `listingAliases` config block (same machinery as
+  `intelAliases`: case- and punctuation-insensitive, longest phrase first, header row
+  located by scoring past title banners). Duplicate headers — two `Description` columns —
+  merge rather than one silently winning.
+- The **HW-vs-SW discriminator** is honored when a column names it, auto-detected from
+  cell values when the column is unnamed (commonly an untitled column A), and falls back
+  to a per-row heuristic when absent entirely.
+- Workbooks route **per worksheet**, so one file carrying both a threat-intel sheet and a
+  baseline listing lands correctly. Tenable exports are never mistaken for either.
+- **Merge policy is conservative.** Listings fill what a scan cannot see — manufacturer,
+  model, serial, location, facility, CI/rack, drawing, interconnect diagrams — and never
+  overwrite scan evidence or manual edits. Disagreements surface as **flagged conflicts**
+  in a mapping report on the Assets tab instead of being resolved silently.
+- Every asset and software row is **provenance-tagged** `scan` / `listing` / `both` /
+  `manual`, shown as a pill, carried through duplicate consolidation, and written into
+  every relevant export.
+- **Software baseline reconciliation** on the Recon tab and in `Asset_Reconciliation.csv`:
+  version drift (installed off the documented baseline), detected-but-not-listed
+  (unauthorized-software candidates), and listed-but-never-confirmed (usually an
+  uncredentialed or out-of-scope host, not a clean result).
+- **Listing software joins the threat-intel watchlist.** A weaponized CVE against a product
+  that is documented in the baseline but never scanned now surfaces as a **blind spot** —
+  no evidence either way — rather than being invisible. This is the case the tool could not
+  previously express, and the demo dataset now exercises it.
+- Four new **readiness gates** on listing conflicts, version drift, undocumented software,
+  and unconfirmed listed software; an amber nudge appears when scans are loaded but no
+  listing is.
+- `eMASS_Hardware_Baseline.csv` now draws from the **merged asset inventory** rather than
+  scan hosts alone, so assets that exist on paper but never scan make it into the baseline,
+  with manufacturer/model/serial/location/facility/CI columns filled. Both eMASS exports
+  carry per-row provenance in Comments.
+- Asset inventory gains Facility, CI/Rack, Drawing, and Interconnect Diagrams columns.
 
-- **Ingest integrity.** Each report-host entry now records its source file with the MAC,
-  IP, and OS reported there, and those identities are compared across every source that
-  contributed to an asset. Two machines sharing a short hostname merge onto one host key
-  and interleave their evidence invisibly; this flags the mismatch, along with an IP
-  appearing under more than one asset. Surfaced on Scan Health and gated in readiness.
-- **Last-logon capture.** Logon dates are parsed from the user-information plugins and
-  shown per account, with a per-user view showing which machines an account appears on
-  and where it most recently logged on. Where a scan reports no date the field stays
-  empty — presence on a machine is not evidence of use.
-- Renamed to **Palisade**. The tool is not tied to any one scanner deployment or
-  organization, and the old name implied both.
-- Documentation rewritten for a general audience; DoD-specific outputs are described as
-  individual exports rather than the framing of the whole tool.
-- Session compatibility preserved: session files written by every prior version, under
-  every prior tool name, still load — as sessions and as baselines.
+## 2.5 — remediation grouping
 
-## 2.5
+- **Vulnerabilities → Remediation Plan** (new default view): findings are resolved to the
+  action that closes them and ranked by the risk each action retires, with the single
+  highest-value action stated above the table. Fifty Google Chrome findings become one
+  upgrade to the highest version any of them demands — not fifty separate problems.
+- **Vulnerabilities → Software Summary**: one row per product, answering which software
+  actually drives the enclave's exposure. A product showing several fixes needs several
+  patches; different platforms and major versions genuinely differ.
+- Findings are grouped only on a real signal in the scan data — a vendor advisory
+  (RHSA/USN/DSA/ALAS/APSB/MFSA/VMSA/cisco-sa/…), a Microsoft KB, or a version threshold.
+  Anything unrecognised keeps its own group and is marked **unparsed** rather than folded
+  into a plausible-looking neighbour: under-merging costs a longer list, over-merging tells
+  an ISSM that a patch closes findings it does not. A solution listing several KBs is
+  treated as ambiguous and not pinned to any one of them.
+- New **Export remediation plan .csv** — the ranked action list with findings closed,
+  hosts affected, exploitable and overdue counts, intel tier, and grouping confidence.
+- Vulnerability report and detail exports gain **Product** and **Recommended Fix** columns.
+  The POA&M draft's eMASS column layout is unchanged — its fix guidance rides in the
+  existing Comments cell.
+- Leadership lens *"low-hanging fruit"* is now populated on scan evidence alone. It
+  previously required a threat-intel sheet, which left the one lens a scan can answer by
+  itself empty on scan-only datasets.
+- Filtering now also matches the resolved product and fix, so `chrome` finds the RHEL
+  `firefox`-style rows whose plugin title never spells the product out.
+- Detection Config gains `remedyWeights` (what the plan ranks on — an enclave tasked only
+  on Critical/High can zero the lower severities) and `productAliases` (merges the several
+  ways scanners name one product, for the Software Summary view only). Both are added to
+  existing sessions and profiles automatically on load.
 
-- **Remediation Plan view**, now the default: findings resolved to the action that closes
-  them — a vendor advisory, a Microsoft KB, or a version upgrade — and ranked by the risk
-  each action retires rather than by row count. Fifty browser findings become one upgrade
-  with the highest version any of them demands.
-- **Software Summary view**: which products drive the exposure, with the fixes that clear
-  each. A product showing several fixes genuinely needs several patches.
-- Grouping happens only on a recognized signal in the scan data. Findings stating no fix
-  are marked **unparsed** and kept separate rather than folded into a neighbouring action.
-- `remedyWeights` and `productAliases` added to Detection Config.
-- Leadership lenses: the low-hanging-fruit lens now populates from scan evidence alone,
-  where previously it required a threat-intel sheet.
-
-## 2.4
+## 2.4 — first public release
 
 - Renamed to **Palisade**. The tool is not tied to any one scanner deployment or organization,
   and the old name implied both.

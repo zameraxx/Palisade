@@ -39,10 +39,9 @@ Anyone who has Tenable scan output and has to produce control evidence from it:
   registry rows, and DISA STIG applicability are first-class outputs
 - **Anyone doing asset and software inventory work** — CM-8 style inventories, approved
   software lists, end-of-support tracking, and drift detection between scan cycles
-- **Vulnerability management teams** — findings grouped into the actions that close them
-  and ranked by risk retired, threat-intel fusion that orders remediation by real-world
-  exploitation rather than raw CVSS, eight pivoting analysis views, and remediation aging
-  against configurable windows
+- **Vulnerability management teams** — threat-intel fusion that orders remediation by
+  real-world exploitation rather than raw CVSS, six pivoting analysis views, and
+  remediation aging against configurable windows
 - **Anyone holding SCAP or checklist results** — SCC XCCDF output and STIG Viewer
   checklists compile into per-rule compliance detail, scoring, and coverage
   reconciliation against the applicability matrix
@@ -60,7 +59,7 @@ Any of these, dragged onto the Overview tab. Multiple files merge into one pictu
 | `.nessus` XML | Preferred. Tenable Nessus, Nessus Professional, Tenable Security Center, or an ACAS deployment |
 | Tenable CSV | Fallback. Must include the Plugin Output column, and the CVE column for intel fusion |
 | Threat-intel sheets | `.xlsx` / `.csv` keyed by CVE. Detected and routed automatically |
-| HW/SW baseline listings | `.xlsx` / `.csv` / `.tsv` — your documented hardware and software inventory, combined or separate. Workbooks route per worksheet |
+| HW/SW baseline listings | `.xlsx` / `.csv` / `.tsv`, combined or separate. Columns map by name, not position |
 | SCC results | XCCDF result `.xml`, or the `.zip` SCC produces — both recognized automatically |
 | STIG Viewer checklists | `.ckl` (XML) and `.cklb` (STIG Viewer 3 JSON) — manual review answers live here |
 | Prior session `.json` | For drift detection against a previous baseline, or trend backfill |
@@ -78,8 +77,8 @@ explicitly and fall back to OS inference — they are never silently treated as 
 | `STIG_Applicability.csv` | CM-6, CM-6(1), CM-2 |
 | `Software_Listing.csv` | CM-8, CM-8(1), CM-10, SA-22 |
 | `Approved_Software_Review.csv` | CM-2, CM-5, CM-7(4), CM-11 |
-| `Asset_Inventory.csv` | CM-8, CM-8(1), PM-5 — merged scan + listing + manual, with provenance |
-| `Asset_Reconciliation.csv` | CM-8, CM-8(3), RA-5 — hardware coverage and software reconciliation |
+| `Asset_Inventory.csv` | CM-8, CM-8(1), PM-5 |
+| `Asset_Reconciliation.csv` | CM-8, CM-8(3), RA-5 |
 | `Change_Record.csv` | CM-3, CM-6(3), CM-11, SI-7 |
 | `PPSM_Registry.txt` / `PPSM_WorkingCopy.csv` | CM-7, CM-7(1), SC-7 |
 | `Unsupported_Components.csv` | SA-22, RA-5, SI-2 |
@@ -88,7 +87,6 @@ explicitly and fall back to OS inference — they are never silently treated as 
 | `eMASS_Hardware_Baseline.csv` / `eMASS_Software_Baseline.csv` | CM-8 (eMASS import shape) |
 | `Account_Audit.csv` | AC-2, AC-2(3), AC-6(5), IA-4 |
 | `POAM_Draft.csv` / `POAM_Draft_STIG.csv` | CA-5 (evidence fields prefilled, decisions left blank) |
-| `Remediation_Plan.csv` | RA-5, SI-2 — ranked actions, not raw findings |
 | `Vulnerability_Detail.csv` / `IP_Summary.csv` | RA-5, SI-2 |
 | `STIG_Compliance_Summary.csv` / `STIG_Open_Findings.csv` / `STIG_Coverage.csv` | CM-6, CM-6(1), CA-2, CA-7 |
 | `Scan_Coverage.csv` | RA-5, RA-5(1), RA-5(5) — credentialed-scan verification |
@@ -111,34 +109,15 @@ demonstrates rather than relying on the reader to know.
   installs and removed security tooling escalate
 - **Threat-intel fusion** — ingests CVE-keyed intel spreadsheets and joins them to scan
   findings so remediation order follows observed exploitation (see below)
-- **Remediation planning** — findings resolved to the action that closes them (a vendor
-  advisory, a Microsoft KB, or a version upgrade) and ranked by the risk each action
-  retires, so fifty browser findings read as one upgrade. Grouping happens only on a real
-  signal in the scan data; anything unrecognized is marked *unparsed* and kept separate
-  rather than merged into a plausible-looking neighbour
-- **Eight analysis views** — remediation plan, software summary, vulnerability summary, IP
-  summary, detail list, port summary, plugin family, and subnet summary over one shared
-  filter, with per-host drill-down
-- **Account audit** — user accounts, group memberships, last-logon dates, and
-  account-state flags parsed from credentialed scan enumeration; dormant, stale-password,
-  and default-account exceptions surfaced per host, plus a per-user view showing which
-  machines each account appears on and where it last logged on
-- **Documented baseline ingestion** — reads the HW/SW listings your team already maintains
-  and merges them with scan evidence, so the inventory reflects more than the scanner can
-  see: hardware that never scans (switches, standalone stations, spares) still lands in the
-  asset inventory and the eMASS baseline. Columns map by alias, not position, so differently
-  shaped listings from different teams translate without reshaping the sheet — including an
-  unnamed hardware/software type column and duplicate headers
-- **Conservative merging** — listings fill blanks and never overwrite scan evidence or your
-  edits; disagreements surface as flagged conflicts for a human call. Every asset and
-  software row is provenance-tagged *scan / listing / both / manual*
-- **Software reconciliation** — version drift (installed off the documented baseline),
-  detected-but-not-listed (unauthorized-software candidates), and listed-but-never-confirmed
-  (usually an uncredentialed or out-of-scope host)
-- **Ingest integrity** — every report-host entry records the file it came from with its
-  MAC, IP, and OS, and those identities are compared across sources. Two different
-  machines sharing a short hostname merge onto one asset key silently in any other tool;
-  here the mismatch is flagged
+- **HW/SW baseline listings** — your documented hardware/software baseline merges with scan
+  evidence and threat intel in one picture; every row is tagged scan / listing / both, and
+  a product that is documented, named by intel, and never scanned surfaces as a blind spot
+  rather than disappearing (see below)
+- **Six analysis views** — vulnerability summary, IP summary, detail list, port summary,
+  plugin family, and subnet summary over one shared filter, with per-host drill-down
+- **Account audit** — user accounts, group memberships, and account-state flags parsed
+  from credentialed scan enumeration; dormant, stale-password, and default-account
+  exceptions surfaced per host
 - **STIG compliance results** — SCC XCCDF and STIG Viewer checklist ingestion with
   per-rule detail, a stated scoring definition, and coverage reconciliation that surfaces
   STIGs applicable per the matrix but never assessed
@@ -233,6 +212,35 @@ explicitly include them. The tool itself never makes a network call; carrying a 
 assistant is a deliberate human act, and the handling banner is there to make you think about
 it first.
 
+## HW/SW baseline listings
+
+Drop your documented hardware/software baseline onto the same zone as the scans. Columns map
+by name through `listingAliases` in Detection Config — case- and punctuation-insensitive,
+longest phrase first, header row located by scoring past title banners, duplicate headers
+merged rather than one silently winning. The HW-vs-SW discriminator is honored when a column
+names it, auto-detected from cell values when the column is unnamed (commonly an untitled
+column A), and falls back to a per-row heuristic when absent. Workbooks route per worksheet,
+so a file carrying both intel and a listing lands correctly.
+
+**The merge is conservative.** Listings fill what a scan cannot see — manufacturer, model,
+serial, location, facility, CI/rack, drawing, interconnect diagrams — and never overwrite
+scan evidence or your edits. Where the listing disagrees, the disagreement is flagged as a
+conflict on the Assets tab rather than resolved silently.
+
+Every asset and software row carries its provenance: **scan** (proven present), **listing**
+(documented but unconfirmed), **both**, or **manual**. That distinction is what makes the
+reconciliation meaningful:
+
+- **Version drift** — installed, but at a version the baseline does not document
+- **Detected, not listed** — unauthorized-software candidates (CM-7, CM-11)
+- **Listed, never confirmed** — usually an uncredentialed or out-of-scope host rather than a
+  product that is genuinely absent
+
+Listing software also joins the threat-intel watchlist. A weaponized CVE against a product
+that is in your baseline but was never scanned shows as a **blind spot** — no evidence either
+way — which is precisely the case that a scan-only view cannot express and that a reviewer
+will ask about.
+
 ## Configuration
 
 The Detection Config tab holds the STIG catalog, vendor and type inference rules, hostname
@@ -258,6 +266,10 @@ Read these before you rely on an export.
 - **Intel fusion needs CVE-bearing findings.** A `.nessus` export carries them; a Tenable CSV
   needs its CVE column. A product on the watchlist but absent from findings is an open
   question, not a clean bill of health.
+- **Listing matching is by product name and does not yet compare version ranges.** A product
+  the intel names as affected matches on name alone, so a version you have already patched
+  past can still appear on the watchlist. Read a watchlist hit as "worth checking", not as
+  "vulnerable". Version-range matching is the next engine change.
 - **Intel is only as current as the sheet.** Nothing is fetched — the feed is a point-in-time
   snapshot. Re-load it each cycle and treat weaponization flags as of that date.
 - **The compliance score has a stated definition.** Not-a-Finding ÷ (Not-a-Finding +
@@ -267,21 +279,6 @@ Read these before you rely on an export.
 - **SCC alone leaves manual rules Not Reviewed.** Manual review answers exist only in
   checklists. A host assessed by SCC but missing its `.ckl` legitimately shows those
   rules as unassessed — import the checklist rather than explaining the gap away.
-- **A listing is a claim, not evidence.** Ingesting your documented baseline does not make
-  it true. The tool reconciles the two and reports where they disagree; deciding which side
-  is wrong is a human call.
-- **Product-name matching is conservative.** Scan output and listings name the same product
-  differently (`Wireshark 4.2.5 64-bit` vs `Wireshark`). Common variations are normalized,
-  but genuinely distinct editions — Firefox ESR against mainline, for instance — are kept
-  separate rather than merged on a guess. Add a `productAliases` entry if your environment
-  needs a specific pairing.
-- **Presence is not use.** An account existing on a machine is not evidence anyone worked
-  there. The last-logon date is what supports that claim, and where a scan did not report
-  one the field stays empty rather than being inferred. Logon dates require the
-  user-information plugin families in the scan policy.
-- **Remediation grouping is conservative by design.** An action merges findings only on a
-  recognized signal. Under-merging costs a longer list; over-merging would tell an
-  assessor that a patch closes findings it does not.
 - **The tool flags; it does not decide.** Approval, risk acceptance, prioritization, and
   registration decisions belong to the humans who own them.
 
