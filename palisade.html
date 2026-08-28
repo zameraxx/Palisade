@@ -387,7 +387,7 @@
 <main>
 <!-- ================= OVERVIEW ================= -->
 <div class="tabpane active" id="pane-overview">
-  <div class="drop" id="drop">Drag Tenable / ACAS exports here (.nessus preferred, .csv accepted) &mdash; or use <b>Load scan exports</b> above.<br><b>HW/SW baseline listings</b> (.xlsx/.csv/.tsv), threat-intel sheets (SASR-E and similar, .xlsx/.csv) and STIG compliance results (SCC XCCDF .xml, STIG Viewer .ckl/.cklb, or a .zip of either) can be dropped here too &mdash; all recognized automatically. Multiple files merge into one dataset.</div>
+  <div class="drop" id="drop">Drag Tenable / ACAS exports here (.nessus preferred, .csv accepted) &mdash; or use <b>Load scan exports</b> above.<br>Threat-intel sheets (SASR-E and similar, .xlsx/.csv) and STIG compliance results (SCC XCCDF .xml, STIG Viewer .ckl/.cklb, or a .zip of either) can be dropped here too &mdash; all recognized automatically. Multiple files merge into one dataset.</div>
   <div class="callout">
     <div class="ct"><b>First time here?</b>
       <p>Load a fully populated example to explore every tab, or drop in your own scan exports to begin. The setup guide is in the top bar whenever you want it.</p></div>
@@ -489,7 +489,6 @@
     <button onclick="document.getElementById('apprIn').click()">Import approvals</button>
     <input type="file" id="apprIn" accept=".csv" style="display:none">
     <button onclick="exportOsPackages()">OS package manifest</button>
-    <button onclick="document.getElementById('listIn').click()" title="Ingest a HW/SW baseline listing — software rows merge here with vendor/version, hardware rows go to Assets">Load HW/SW listing(s)</button>
     <button onclick="runConsolidation()">Consolidate duplicates</button>
     <button onclick="swBulkInclude(true)">Include all</button>
     <button onclick="swBulkInclude(false)">Exclude all</button>
@@ -531,11 +530,9 @@
 <div class="tabpane" id="pane-assets">
   <div class="bar-actions">
     <button class="primary" onclick="exportAssets()">Export Asset Inventory .csv</button>
-    <button class="primary" onclick="document.getElementById('listIn').click()" title="Ingest a HW/SW baseline listing (.xlsx/.csv/.tsv) — hardware rows merge here, software rows into the Software Listing">Load HW/SW listing(s)</button>
-    <input type="file" id="listIn" multiple accept=".xlsx,.csv,.tsv" style="display:none">
     <button onclick="addManualAsset()">Add asset not detected by scan</button>
-    <button onclick="clearListings()">Clear listings</button>
-    <button onclick="buildAssets();renderAssets();status('Refreshed scan-derived fields. Manual entries untouched.')">Refresh from scans</button>
+    <button onclick="buildAssets();applyListings();renderAssets();renderListings();status('Refreshed scan-derived fields. Manual entries untouched.')">Refresh from scans</button>
+    <button onclick="clearListings()">Clear HW/SW listing data</button>
     <span class="spacer"></span>
     <input type="text" id="assetFilter" placeholder="filter" oninput="renderAssets()"
       style="background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:5px;padding:5px 8px;min-width:170px">
@@ -543,11 +540,12 @@
   <div class="cards" id="assetCards"></div>
   <div class="panel">
     <h2>What this is</h2>
-    <p>One row per asset. Name, IP, MAC, OS, device type, and last scan date are pulled from scan evidence and refresh each time you load new scans. Manufacturer, model, serial, location, owner, status, and criticality can't come from a scan &mdash; fill those once and they persist in the session file.</p>
-    <p>Assets that exist but never scan (powered-off spares, standalone media stations, network gear outside scan scope) won't appear on their own. Use <b>Add asset not detected by scan</b> so the inventory reflects reality rather than only what the scanner can see &mdash; those entries are exactly what makes the Reconciliation tab useful.</p>
+    <p>One row per asset. Name, IP, MAC, OS, device type, and last scan date are pulled from scan evidence and refresh each time you load new scans. Manufacturer, model, serial, location, facility, CI/rack, drawing, owner, status, and criticality can't come from a scan &mdash; drop in your <b>HW/SW baseline listing</b> to fill them automatically, or fill them once by hand and they persist in the session file.</p>
+    <p>Assets that exist but never scan (powered-off spares, standalone media stations, network gear outside scan scope) won't appear on their own. A listing supplies them, or use <b>Add asset not detected by scan</b> &mdash; either way the inventory reflects reality rather than only what the scanner can see, which is exactly what makes the Reconciliation tab useful.</p>
+    <p style="color:var(--dim);font-size:12.5px">Each row is tagged with where it came from: <b>scan</b> (proven by scan evidence), <b>listing</b> (documented in a baseline but never scan-confirmed), <b>both</b>, or <b>manual</b>.</p>
   </div>
   <div class="panel" id="listingMapPanel" style="display:none">
-    <h2>Loaded HW/SW listings &amp; column mapping</h2>
+    <h2>HW/SW listings loaded &mdash; column mapping</h2>
     <div id="listingMapBody"></div>
   </div>
   <div class="tablewrap"><table id="assetTable"></table></div>
@@ -625,7 +623,8 @@
   </div>
   <div class="bar-actions" id="vulnViews" style="margin-bottom:10px"></div>
   <div class="panel"><h2>Vulnerability review</h2>
-    <p>Every severity-rated finding from the scans &mdash; including configuration findings that carry no CVE and so never appear on the Threat Intel tab. Pivot the same dataset eight ways with the view selector above: rolled up by finding, by asset (IP Summary), flat detail list, or grouped by port, plugin family, or subnet. Filters apply across every view, and <b>findings</b> on an IP Summary row drills into that single host.</p>
+    <p>Every severity-rated finding from the scans &mdash; including configuration findings that carry no CVE and so never appear on the Threat Intel tab. Pivot the same dataset eight ways with the view selector above: by <b>remediation action</b>, by <b>software product</b>, rolled up by finding, by asset (IP Summary), flat detail list, or grouped by port, plugin family, or subnet. Filters apply across every view, and <b>findings</b> on an IP Summary row drills into that single host.</p>
+    <p><b>Remediation Plan</b> answers &ldquo;what do we do first&rdquo;: findings are resolved to the action that closes them &mdash; a vendor advisory, a Microsoft KB, or a version upgrade &mdash; and ranked by the risk each action retires. Fifty Google Chrome findings become one upgrade with the highest version any of them demands. <b>Software Summary</b> answers the neighbouring question: which products drive the exposure. Grouping only happens on a real signal in the scan data; a finding with no stated fix is marked <b>unparsed</b> and kept on its own rather than merged into a plausible-looking neighbour.</p>
     <p>Where threat intel is loaded, the fused priority tier and IAVM references ride along. <b>Age</b> is days since the vendor published a patch (falling back to plugin publication); rows past the remediation window configured in Detection Config are marked. The <b>POA&amp;M draft</b> export turns open findings into line items with the decision fields left blank for the ISSM.</p>
     <p style="color:var(--dim)" id="vulnCtrl"></p></div>
   <div class="cards" id="vulnCards"></div>
@@ -644,7 +643,6 @@
     <p>User accounts enumerated by credentialed scans &mdash; Windows local/domain users, group memberships, and the account-state plugin family (passwords never expire, never logged on, disabled), plus Linux user enumeration. This is scan-evidenced ground truth to reconcile against the Account Management Plan: every row here should map to an authorized account, and the flags are the exceptions worth explaining.</p>
     <p>Scan policies must include the user-enumeration plugin families (Windows "User management" and SSH user enumeration) for this tab to populate &mdash; if it's empty on a credentialed scan, check the policy before assuming there are no findings.</p>
     <p style="color:var(--dim)" id="accCtrl"></p></div>
-  <div class="bar-actions" id="accViews" style="margin-bottom:10px"></div>
   <div class="cards" id="accCards"></div>
   <div id="accBody"></div>
 </div>
@@ -803,8 +801,7 @@
 <div class="tabpane" id="pane-config">
   <div class="panel">
     <h2>Detection configuration (JSON)</h2>
-    <p><code>remedyWeights</code>: how much risk one finding instance retires when its fix is applied &mdash; this is what the Remediation Plan ranks on, so an enclave tasked only on Critical/High can zero <code>sev2</code>/<code>sev1</code> here. <code>productAliases</code>: merges the several ways scanners name one product (a RHEL check says <code>firefox</code>, the Windows plugin says <code>Mozilla Firefox</code>) for the Software Summary view only &mdash; the remediation plan keys on the un-aliased product, so an alias can never claim one patch covers two products that need different fixes.</p>
-    <p><code>catalog</code>: master list of STIG-mapped products in export order &mdash; <code>name</code>, <code>ver</code> (STIG version shown in the header row; blank renders as <b>ver?</b> until you fill it from the current DISA quarterly release), <code>active</code> (whether it's a matrix column now), <code>patterns</code> (case-insensitive substrings matched against OS string + installed-software output + fired plugin names; prefix a pattern with <code>re:</code> to use a regular expression instead, which is how the RHEL and Windows Server entries cope with scanners reporting a version token mid-string), and optional <code>osPatterns</code> (OS string only). Inactive entries auto-activate the first time scan evidence hits them on any host. <code>noisePatterns</code>: installed-software lines to suppress from the unmapped review list. <code>vendorRules</code> / <code>typeRules</code>: first-match-wins prefill for the Software Listing's Vendor and Type columns. <code>deviceRules</code>: hostname-prefix &rarr; device type. <code>listingAliases</code>: header-name aliases for HW/SW baseline listings &mdash; add the headers your listings use and re-load, no code edits. Maintain this as STIGs release/sunset &mdash; no code changes needed.</p>
+    <p><code>catalog</code>: master list of STIG-mapped products in export order &mdash; <code>name</code>, <code>ver</code> (STIG version shown in the header row; blank renders as <b>ver?</b> until you fill it from the current DISA quarterly release), <code>active</code> (whether it's a matrix column now), <code>patterns</code> (case-insensitive substrings matched against OS string + installed-software output + fired plugin names; prefix a pattern with <code>re:</code> to use a regular expression instead, which is how the RHEL and Windows Server entries cope with scanners reporting a version token mid-string), and optional <code>osPatterns</code> (OS string only). Inactive entries auto-activate the first time scan evidence hits them on any host. <code>noisePatterns</code>: installed-software lines to suppress from the unmapped review list. <code>vendorRules</code> / <code>typeRules</code>: first-match-wins prefill for the Software Listing's Vendor and Type columns. <code>deviceRules</code>: hostname-prefix &rarr; device type. <code>remedyWeights</code>: how much risk one finding instance retires when its fix is applied &mdash; this is what the Remediation Plan ranks on, so an enclave tasked only on Critical/High can zero <code>sev2</code>/<code>sev1</code> here. <code>productAliases</code>: merges the several ways scanners name one product (a RHEL check says <code>firefox</code>, the Windows plugin says <code>Mozilla Firefox</code>) for the Software Summary view only &mdash; the remediation plan keys on the un-aliased product, so an alias can never claim one patch covers two products that need different fixes. Maintain this as STIGs release/sunset &mdash; no code changes needed.</p>
     <textarea class="cfg" id="cfgBox" spellcheck="false"></textarea>
     <div class="bar-actions" style="margin-top:10px">
       <button class="primary" onclick="applyConfig()">Apply config &amp; re-run detection</button>
@@ -941,66 +938,19 @@ const ACCT_PLUGINS=[
  [/automatically disabled accounts/i,       {kind:"flag", flag:"autoDisabled"}],
  [/disabled accounts/i,                     {kind:"flag", flag:"disabled"}],
  [/enumerate local group memberships/i,     {kind:"groups"}],
- [/last logon|logon information|user.*last.*log(?:on|in)/i, {kind:"logon"}],
  [/in administrators group/i,               {kind:"flag", flag:"admin"}]
 ];
 function acctPluginFor(pname){for(const [re,cfg] of ACCT_PLUGINS){if(re.test(pname||""))return cfg;}return null;}
-/* Last-logon parsing. Nessus reports it in several shapes depending on the plugin and
-   platform, and often not at all -- the field is only present when the scan policy
-   includes the user-information plugins AND the host returned it. Absence is reported as
-   absence rather than filled in: "never logged on" is a finding, "not reported" is a gap
-   in the scan, and conflating the two would put a false AC-2 conclusion in an artifact. */
-const LOGON_PATTERNS=[
- /last\s+log(?:on|in)(?:\s+date)?\s*:\s*(.+)$/i,
- /last\s+logged\s+(?:on|in)\s*:\s*(.+)$/i,
- /logon\s+time\s*:\s*(.+)$/i
-];
-function parseLogonDate(v){
- const t=String(v||"").trim();
- if(!t||/^(never|n\/a|none|unknown|not available)$/i.test(t)) return "";
- const d=new Date(t.replace(/\s+\(.*\)$/,""));
- if(!isNaN(d)&&d.getFullYear()>1990&&d.getTime()<=Date.now()+86400000) return d.toISOString().slice(0,10);
- const m=t.match(/(\d{4})[/-](\d{1,2})[/-](\d{1,2})/);
- if(m){const dd=new Date(+m[1],+m[2]-1,+m[3]); if(!isNaN(dd)) return dd.toISOString().slice(0,10);}
- return "";
-}
-function logonAgeDays(iso){
- if(!iso) return null;
- const d=new Date(iso); if(isNaN(d)) return null;
- return Math.floor((Date.now()-d.getTime())/86400000);
-}
 function acctGet(h,name,src){
  name=String(name||"").trim(); if(!name||name.length>64) return null;
  h.accounts=h.accounts||{};
  const k=name.toUpperCase();
- if(!h.accounts[k]) h.accounts[k]={name,src:src||"",rid:"",flags:{},groups:[],lastLogon:""};
- else if(!("lastLogon" in h.accounts[k])) h.accounts[k].lastLogon="";
+ if(!h.accounts[k]) h.accounts[k]={name,src:src||"",rid:"",flags:{},groups:[]};
  else if(src&&!h.accounts[k].src) h.accounts[k].src=src;
  return h.accounts[k];
 }
 function acctIngest(h,pname,text){
  const cfg=acctPluginFor(pname); if(!cfg) return;
- if(cfg.kind==="logon"){
-   /* Two shapes: "User : name" followed by "Last logon : date" on a later line, and
-      a single line carrying both. Track the current account across lines. */
-   let cur=null;
-   for(const raw of String(text).split("\n")){
-     const l=raw.trim(); if(!l) continue;
-     const um=l.match(/^(?:user\s*(?:name)?|account)\s*:\s*(\S{1,64})/i);
-     if(um){cur=acctGet(h,um[1]); continue;}
-     const bm=l.match(/^[-\u2022*]?\s*(?:[\w.$-]+\\)?([\w.$@-][\w.$@ .-]{0,62}?)\s*[-\u2013]\s*last\s+log(?:on|in)\s*:?\s*(.+)$/i);
-     if(bm){const a=acctGet(h,bm[1]); const d=parseLogonDate(bm[2]);
-       if(a&&d&&(!a.lastLogon||d>a.lastLogon)) a.lastLogon=d; continue;}
-     for(const re of LOGON_PATTERNS){
-       const m=l.match(re);
-       if(m&&cur){const d=parseLogonDate(m[1]);
-         if(d&&(!cur.lastLogon||d>cur.lastLogon)) cur.lastLogon=d;
-         else if(!d&&/never/i.test(m[1])) cur.flags.neverLoggedOn=true;
-         break;}
-     }
-   }
-   return;
- }
  if(cfg.kind==="groups"){
    let grp="";
    for(const raw of String(text).split("\n")){
@@ -1030,9 +980,6 @@ function acctIngest(h,pname,text){
    if(m[2]==="501"||/guest account/i.test(tail)) a.flags.guest=true;
  }
 }
-/* Days without a logon before an enabled account is worth reviewing. Organizations
-   differ (DoD commonly 35); this is a display threshold, not an asserted mandate. */
-const ACCT_STALE_DAYS=35;
 function acctRows(){
  const out=[];
  for(const hk of Object.keys(S.hosts).sort()){
@@ -1046,9 +993,6 @@ function acctAssess(a){
  const enabled=!f.disabled&&!f.autoDisabled;
  if(f.admin||f.builtin500) notes.push("privileged");
  if(enabled&&f.neverLoggedOn) notes.push("enabled but never logged on - dormant, disable or justify (AC-2(3))");
- {const age=logonAgeDays(a.lastLogon);
-  if(enabled&&age!==null&&age>ACCT_STALE_DAYS)
-    notes.push("no logon in "+age+" days - review against AC-2(3)");}
  if(enabled&&f.pwNeverExpires) notes.push("password never expires");
  if(enabled&&f.stalePassword) notes.push("password never changed");
  if(f.guest&&enabled) notes.push("built-in Guest enabled");
@@ -1260,13 +1204,10 @@ const DEFAULT_CONFIG = {
   cto:["cto","cto score"],
   iavm:["iavm","iava","iavb","iavm number","iav","iavm id"]
  },
- /* HW/SW baseline listing ingestion. Same alias machinery as intelAliases: headers are
-    matched case/punctuation-insensitive, exact first then longest contained phrase, so
-    listings from different teams (eMASS baselines, CM spreadsheets, rack elevations)
-    map automatically. A column your listing names differently? Add its header under the
-    right field and re-load -- no code edits. The HW-vs-SW discriminator column ("kind")
-    is often unnamed; if no header maps, data rows are scanned for a column whose values
-    are HW/SW and it is used automatically. */
+ /* Header aliases for HW/SW baseline listings. Same machinery as intelAliases:
+    case/punctuation-insensitive, longest phrase first, so "Software Version" maps to
+    version rather than software. Teams maintain these baselines in whatever shape their
+    program office asked for -- add your headers here rather than reshaping the source. */
  listingAliases:{
   kind:["type","hw sw","hw or sw","item type","entry type","asset category","component category"],
   hostname:["hostname","host name","asset name","computer name","device name","machine name","system name","netbios name"],
@@ -1290,7 +1231,6 @@ const DEFAULT_CONFIG = {
   devtype:["device type","asset type","hardware type","component type","equipment type"],
   approval:["approval status","authorization status","approval","approved","authorized"]
  },
-
  /* Priority-score weights for intel fusion, all editable. Score (0-100) =
     cvss/10*cvss + rfScore/99*rf + weaponized + exploitDb + actor + networkVector +
     noPrivs + min(hostsAffected*breadthPerHost, breadthCap).
@@ -1317,26 +1257,26 @@ const DEFAULT_CONFIG = {
     plan still keys on the un-aliased product, so aliasing can never make the tool
     claim one patch covers two products that genuinely need different fixes. */
  productAliases:[
-   {pattern:"re:^(mozilla[\s-]*)?firefox", name:"Mozilla Firefox"},
-   {pattern:"re:^(mozilla[\s-]*)?thunderbird", name:"Mozilla Thunderbird"},
-   {pattern:"re:^(google[\s-]*)?chrome", name:"Google Chrome"},
+   {pattern:"re:^(mozilla[\\s-]*)?firefox", name:"Mozilla Firefox"},
+   {pattern:"re:^(mozilla[\\s-]*)?thunderbird", name:"Mozilla Thunderbird"},
+   {pattern:"re:^(google[\\s-]*)?chrome", name:"Google Chrome"},
    {pattern:"re:^(chromium)", name:"Chromium"},
-   {pattern:"re:^(microsoft[\s-]*)?edge", name:"Microsoft Edge"},
-   {pattern:"re:^(oracle[\s-]*)?(java|jre|jdk)\b", name:"Oracle Java SE"},
-   {pattern:"re:^(open)?jdk\b", name:"OpenJDK"},
-   {pattern:"re:^adobe\s+acrobat", name:"Adobe Acrobat / Reader"},
-   {pattern:"re:^acrobat|^adobe\s+reader", name:"Adobe Acrobat / Reader"},
-   {pattern:"re:^microsoft\s+windows|^windows\s+(10|11|server|7|8)", name:"Microsoft Windows"},
-   {pattern:"re:^microsoft\s+(office|excel|word|outlook|powerpoint|access)", name:"Microsoft Office"},
-   {pattern:"re:^microsoft\s+\.net|^\.net\s", name:"Microsoft .NET"},
-   {pattern:"re:^(microsoft\s+)?sql\s+server", name:"Microsoft SQL Server"},
-   {pattern:"re:^(microsoft\s+)?exchange\s+server", name:"Microsoft Exchange Server"},
+   {pattern:"re:^(microsoft[\\s-]*)?edge", name:"Microsoft Edge"},
+   {pattern:"re:^(oracle[\\s-]*)?(java|jre|jdk)\\b", name:"Oracle Java SE"},
+   {pattern:"re:^(open)?jdk\\b", name:"OpenJDK"},
+   {pattern:"re:^adobe\\s+acrobat", name:"Adobe Acrobat / Reader"},
+   {pattern:"re:^acrobat|^adobe\\s+reader", name:"Adobe Acrobat / Reader"},
+   {pattern:"re:^microsoft\\s+windows|^windows\\s+(10|11|server|7|8)", name:"Microsoft Windows"},
+   {pattern:"re:^microsoft\\s+(office|excel|word|outlook|powerpoint|access)", name:"Microsoft Office"},
+   {pattern:"re:^microsoft\\s+\\.net|^\\.net\\s", name:"Microsoft .NET"},
+   {pattern:"re:^(microsoft\\s+)?sql\\s+server", name:"Microsoft SQL Server"},
+   {pattern:"re:^(microsoft\\s+)?exchange\\s+server", name:"Microsoft Exchange Server"},
    {pattern:"re:^openssl", name:"OpenSSL"},
-   {pattern:"re:^openssh|^ssh\b", name:"OpenSSH"},
-   {pattern:"re:^(linux[\s-]*)?kernel\b|^kernel-", name:"Linux kernel"},
-   {pattern:"re:^apache\s+(http|tomcat)", name:"Apache"},
-   {pattern:"re:^vmware\s+(esxi|vcenter|tools)", name:"VMware"},
-   {pattern:"re:^cisco\s", name:"Cisco"}
+   {pattern:"re:^openssh|^ssh\\b", name:"OpenSSH"},
+   {pattern:"re:^(linux[\\s-]*)?kernel\\b|^kernel-", name:"Linux kernel"},
+   {pattern:"re:^apache\\s+(http|tomcat)", name:"Apache"},
+   {pattern:"re:^vmware\\s+(esxi|vcenter|tools)", name:"VMware"},
+   {pattern:"re:^cisco\\s", name:"Cisco"}
  ],
 
  /* Every entry ships active:false. Columns are added by evidence -- when a scan detects a
@@ -1416,7 +1356,7 @@ function patMatch(pattern,hay){
 let S = newState();
 function newState(){
  return {
-  meta:{tool:"Palisade", ver:"2.6", saved:null},
+  meta:{tool:"Palisade", ver:"2.5", saved:null},
   settings:{isName:"",version:"",description:"",netEnv:"",ipAddress:"",perimeterIp:"",macLevel:"",
             conf:"",integ:"",avail:"",atd:"",ditpr:"",
             banner:"UNCLASSIFIED",
@@ -1435,13 +1375,14 @@ function newState(){
   software:{},     // key "name|version" -> row {name,version,vendor,type,...,hosts:[],include,manual{}}
   inventory:[],    // authoritative asset list: [{name,type,note}]
   assets:{},       // curated asset inventory: key -> {name,ip,mac,os,type,make,model,serial,
-                   //   location,owner,status,criticality,inScope,lastSeen,notes,fromScan}
+                   //   location,facility,ci,drawing,diagram,owner,status,criticality,inScope,
+                   //   lastSeen,notes,fromScan,fromListing}
   stigResults:{},  // hostKey -> benchmarkKey -> {title,version,release,source,when,rules:[...]}
   trend:[],        // [{taken,label,stats:{...}}] one point per assessment cycle
   baseline:null,   // snapshot from a prior session, for delta
   delta:null,      // computed change record
   intel:emptyIntel(), // fused cyber threat intelligence (SASR-E and similar sheets)
-  listings:emptyListings(), // ingested HW/SW baseline listings (records + per-file mapping reports)
+  listings:emptyListings(), // ingested HW/SW baseline listings, pre-merge
   config: JSON.parse(JSON.stringify(DEFAULT_CONFIG)),
   auto:{}
  };
@@ -1464,7 +1405,6 @@ $("fileIn").addEventListener("change",e=>ingestFiles(e.target.files));
 $("sessIn").addEventListener("change",e=>loadSession(e.target.files[0]));
 $("baseIn").addEventListener("change",e=>loadBaseline(e.target.files[0]));
 $("trendIn").addEventListener("change",e=>ingestTrendSessions(e.target.files));
-$("listIn").addEventListener("change",e=>ingestFiles(e.target.files));
 $("apprIn").addEventListener("change",e=>importApprovals(e.target.files[0]));
 $("intelIn").addEventListener("change",e=>ingestFiles(e.target.files));
 const drop=$("drop");
@@ -1473,12 +1413,12 @@ const drop=$("drop");
 drop.addEventListener("drop",e=>ingestFiles(e.dataTransfer.files));
 
 async function ingestFiles(list){
- const warns=[]; let intelNew=0, stigNew=0, listNew={hw:0,sw:0};
+ const warns=[]; let intelNew=0, stigNew=0; const listNew={hw:0,sw:0};
  for(const f of list){
    try{
      if(/\.xlsx$/i.test(f.name)){
-       const res=await ingestWorkbook(f,warns);
-       intelNew+=res.intel; listNew.hw+=res.hw; listNew.sw+=res.sw; continue;
+       const r=await ingestSheetWorkbook(f,warns);
+       intelNew+=r.intel; listNew.hw+=r.hw; listNew.sw+=r.sw; continue;
      }
      if(/\.zip$/i.test(f.name)){                       // SCC commonly delivers a zip per host
        const z=zipOpen(await f.arrayBuffer());
@@ -1494,7 +1434,7 @@ async function ingestFiles(list){
      }
      const text=await f.text();
      if(/\.nessus$/i.test(f.name)||/^\s*<\?xml/.test(text.slice(0,200))&&text.includes("<NessusClientData")){
-       const n=parseNessus(text,f.name); S.filesLoaded.push({name:f.name,type:"nessus",hosts:n});
+       const n=parseNessus(text); S.filesLoaded.push({name:f.name,type:"nessus",hosts:n});
      }else if(/\.(ckl|cklb)$/i.test(f.name)||looksLikeXccdf(text)||looksLikeCkl(text)||(/\.json$/i.test(f.name)&&looksLikeCklb(text))){
        const n=ingestStigResultText(text,f.name,warns);
        S.filesLoaded.push({name:f.name,type:"stig",hosts:n}); stigNew+=n;
@@ -1503,17 +1443,17 @@ async function ingestFiles(list){
        if(sniffIntelSheet(text,sep)){ intelNew+=ingestIntelRows(f.name,csvRows(text,sep),warns); }
        else if(sniffListingSheet(text,sep)){ const r=ingestListingRows(f.name,csvRows(text,sep),warns); listNew.hw+=r.hw; listNew.sw+=r.sw; }
        else { const n=parseTenableCSV(text,warns); S.filesLoaded.push({name:f.name,type:"csv",hosts:n}); }
-     }else{ warns.push(f.name+": unrecognized format (expected .nessus, .csv, or .xlsx threat-intel sheet)"); }
+     }else{ warns.push(f.name+": unrecognized format (expected .nessus, .csv, .xlsx threat-intel sheet, or HW/SW baseline listing)"); }
    }catch(err){ warns.push(f.name+": parse error — "+err.message); }
  }
- $("fileIn").value=""; if($("intelIn"))$("intelIn").value=""; if($("listIn"))$("listIn").value="";
+ $("fileIn").value=""; if($("intelIn"))$("intelIn").value="";
  invalidateFusion();
  mergeHostsByIp(); rebuildPPSMFromHosts(); const added=runDetection(); buildSoftware(); buildAssets(); applyListings();
  renderAll();
  $("parseWarnings").textContent=warns.join("  |  ");
  let msg=`Loaded ${S.filesLoaded.length} file(s), ${Object.keys(S.hosts).length} host(s), ${Object.keys(S.ppsm).length} unique port tuple(s).`;
  if(intelNew) msg+=` Threat intel: ${Object.keys(S.intel.rows).length} CVE record(s) on file.`;
- if(listNew.hw||listNew.sw) msg+=` HW/SW listing: +${listNew.hw} hardware, +${listNew.sw} software row(s) ingested — see Assets and Software tabs.`;
+ if(listNew.hw||listNew.sw) msg+=` HW/SW listing: ${listNew.hw} hardware and ${listNew.sw} software row(s) merged.`;
  if(stigNew) msg+=` STIG compliance: ${stigNew} rule result(s) ingested.`;
  if(added.length) msg+=` Auto-added STIG columns: ${added.join(", ")} — set versions in Detection Config.`;
  status(msg);
@@ -1545,7 +1485,6 @@ function mergeHostsByIp(){
      addFinding(dst,sf.id,sf.name,sf.sev,sf.cvss,sf.cves,sf.expl);
    }
    dst.blob+="\n"+src.blob;
-   (dst.src=dst.src||[]).push(...(src.src||[]));
    dst.cred=dst.cred||src.cred;
    if(!dst.os&&src.os) dst.os=src.os;
    if(src.lastSeen&&(!dst.lastSeen||src.lastSeen>dst.lastSeen)) dst.lastSeen=src.lastSeen;
@@ -1670,7 +1609,7 @@ function addPort(h,proto,port,svc,evid){
 }
 
 /* ---- .nessus v2 ---- */
-function parseNessus(text,srcName){
+function parseNessus(text){
  const doc=new DOMParser().parseFromString(text,"text/xml");
  if(doc.querySelector("parsererror")) throw new Error("invalid XML");
  let count=0;
@@ -1687,15 +1626,6 @@ function parseNessus(text,srcName){
    h.sysType = h.sysType || props["system-type"]||"";
    h.netbios = h.netbios || props["netbios-name"]||"";
    if(props["operating-system"]) h.os=props["operating-system"];
-   /* Provenance: which file claimed this host key, with the identity fields that
-      prove (or disprove) it is the same machine. Two different boxes sharing a
-      short hostname collide on one key and silently merge -- the audit catches it. */
-   (h.src=h.src||[]);
-   {const rec={file:srcName||"",ip:props["host-ip"]||rh.getAttribute("name")||"",
-      mac:(props["mac-address"]||"").split(/\r?\n/)[0].trim(),
-      os:props["operating-system"]||"",name:props["netbios-name"]||props["host-fqdn"]||""};
-    if(!h.src.some(x=>x.file===rec.file&&x.ip===rec.ip&&x.mac===rec.mac)) h.src.push(rec);
-    if(h.src.length>40) h.src.length=40;}
    const end=props["HOST_END"]||props["host_end"]||"";
    if(end){const d=new Date(end); if(!isNaN(d)) h.lastSeen=d.toISOString().slice(0,10);}
    const names=new Set();
@@ -1943,8 +1873,7 @@ function eolFindings(){
 function normBase(name){
  return String(name).toLowerCase()
    .replace(/\s+/g," ")
-   .replace(/\s*[\(\[]\s*(?:x64|x86|64[- ]?bit|32[- ]?bit)\s*[\)\]]\s*$/,"")  // bracketed arch suffix
-   .replace(/\s+(?:x64|x86|64[- ]?bit|32[- ]?bit)\s*$/,"")                       // bare arch suffix
+   .replace(/\s*[\(\[]\s*(?:x64|x86|64[- ]?bit|32[- ]?bit)\s*[\)\]]\s*$/,"")  // arch suffix
    .replace(/[\s,;:\-]*\bv?\d+(?:\.\d+){1,4}\s*$/,"")                          // trailing version
    .replace(/[\s.\-]+$/,"")
    .trim();
@@ -1988,13 +1917,16 @@ function consolidateSoftware(){
      for(const k of noV){
        const r=S.software[k];
        r.hosts.forEach(h=>{if(!t.hosts.includes(h))t.hosts.push(h);});
-       // carry listing provenance across the fold
-       if(r.fromListing){t.fromListing=true;t.listHosts=t.listHosts||[];
-         (r.listHosts||[]).forEach(h=>{if(!t.listHosts.includes(h))t.listHosts.push(h);});
-         if(r.listNote&&!t.listNote)t.listNote=r.listNote;}
        // preserve any manual field entries the blank row happened to have
        ["vendor","type","parent","subsystem","network","hosting","deps","hash",
         "inService","uii","fy","popEnd","license","term"].forEach(f=>{if(!t[f]&&r[f])t[f]=r[f];});
+       // provenance survives the fold: a listing-sourced row folded into a scan row
+       // makes the survivor "both", which is what reconciliation keys on
+       if(r.fromListing){
+         t.fromListing=true; t.listHosts=t.listHosts||[];
+         (r.listHosts||[]).forEach(h=>{if(!t.listHosts.includes(h))t.listHosts.push(h);});
+         if(r.listNote&&!t.listNote) t.listNote=r.listNote;
+       }
        merged.push({from:r.name+(r.version?" "+r.version:" (no version)"),into:t.name+" "+t.version});
        delete S.software[k];
      }
@@ -2150,7 +2082,8 @@ function classifyDelta(d){
 
 /* ---- header mapping ---- */
 function normHdr(s){return String(s||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();}
-/* Generic alias-table header mapper, shared by threat-intel sheets and HW/SW listings. */
+/* Shared by intel sheets and HW/SW listings: both map columns by header name rather
+   than position, because neither feed has a stable layout across organizations. */
 function mapHeadersWith(A,hdrRow){
  const assign={}, matched=[], ignored=[];
  // all (field, alias) pairs, longest alias first, so "cve description" beats "cve"
@@ -2337,7 +2270,7 @@ async function readXlsxSheets(buf){
 /* Route each worksheet of a workbook to the right ingester: threat-intel sheets and
    HW/SW listings are recognized independently per sheet, so a workbook carrying both
    (or a listing behind a cover sheet) lands correctly. */
-async function ingestWorkbook(f,warns){
+async function ingestSheetWorkbook(f,warns){
  const sheets=await readXlsxSheets(await f.arrayBuffer());
  let intel=0,hw=0,sw=0,routed=0;
  for(const sh of sheets){
@@ -2346,8 +2279,8 @@ async function ingestWorkbook(f,warns){
    for(const row of sh.rows.slice(0,15)){
      const m=mapIntelHeaders(row);
      if(Object.values(m.assign).includes("cve")) intelScore=Math.max(intelScore,m.matched.length);
-     const sc=scoreListingHeader(row);
-     if(sc.ok) listScore=Math.max(listScore,sc.score);
+     const s=scoreListingHeader(row);
+     if(s.ok) listScore=Math.max(listScore,s.score);
    }
    if(intelScore&&intelScore>=listScore){intel+=ingestIntelRows(label,sh.rows,warns);routed++;}
    else if(listScore){const r=ingestListingRows(label,sh.rows,warns);hw+=r.hw;sw+=r.sw;routed++;}
@@ -2398,12 +2331,13 @@ function listingKindOf(v){
  if(n==="sw"||n==="s w"||n==="software"||n==="fw"||n==="firmware"||n==="os"||n==="operating system") return "SW";
  return "";
 }
+/* ---- row ingestion (shared by xlsx and csv/tsv paths) ---- */
 function ingestListingRows(name,rows,warns){
  // the header row is not always row 1 (title banners are common) -- score and pick the best
  let hdrIdx=-1, map=null, best=0;
  for(let i=0;i<Math.min(rows.length,15);i++){
-   const sc=scoreListingHeader(rows[i]);
-   if(sc.ok&&sc.score>best){best=sc.score;hdrIdx=i;map=sc.map;}
+   const s=scoreListingHeader(rows[i]);
+   if(s.ok&&s.score>best){best=s.score;hdrIdx=i;map=s.map;}
  }
  if(hdrIdx<0) throw new Error("no recognizable HW/SW listing header — if your listing names columns differently, add them to listingAliases in Detection Config");
  const F={}; for(const i in map.assign)(F[map.assign[i]]=F[map.assign[i]]||[]).push(Number(i));
@@ -2463,6 +2397,7 @@ function ingestListingRows(name,rows,warns){
 }
 
 /* ---- merge into assets + software ---- */
+/* description/model keywords -> device type, used when hostname rules don't hit */
 const LISTING_TYPE_HINTS=[["hypervisor|esxi","Hypervisor"],["virtual machine","Virtual Machine"],
  ["switch","Network Switch"],["router","Router"],["firewall","Firewall"],["server","Server"],
  ["laptop|notebook","Laptop"],["workstation","Workstation"],["desktop","Desktop"],
@@ -2559,6 +2494,9 @@ function applyListings(){
 function swSrcOf(r){
  const scan=r.hosts&&r.hosts.length>0, list=!!r.fromListing;
  return scan&&list?"both":scan?"scan":list?"listing":"manual";
+}
+function assetSrcOf(a){
+ return a.fromScan&&a.fromListing?"both":a.fromScan?"scan":a.fromListing?"listing":"manual";
 }
 /* Software reconciliation: what the scans prove vs what the listing claims.
    Version drift (same product, listing version differs from what is installed) is
@@ -2702,7 +2640,11 @@ function getIntelFusion(){
    const hitRows=prodTok.filter(p=>swn.includes(p.n)||p.n.includes(swn));
    if(!hitRows.length) continue;
    const uniq=[...new Set(hitRows.map(p=>p.r))].sort((a,b)=>b.score-a.score);
+   // src carries how we know this product exists at all. A listing-only product named by
+   // weaponized intel is the case worth surfacing loudest: nothing scanned it, so "no
+   // finding" is absence of evidence rather than evidence of absence.
    swIndex[k]={name:r.name,weap:uniq.some(x=>x.weap),confirmed:uniq.some(x=>x.hosts.length),
+     src:swSrcOf(r),listHosts:(r.listHosts||[]).length,
      cves:uniq.slice(0,6).map(x=>x.cve),top:uniq[0]};
  }
  const matched=rows.filter(r=>r.hosts.length).length;
@@ -2785,11 +2727,16 @@ function renderIntel(){
  const wp=$("intelWatchPanel");
  if(wk.length){
    wp.style.display="block";
+   // sort: weaponized first, then listing-only (the blind spots) ahead of scan-confirmed
+   const blind=w=>w.src==="listing"?1:0;
    $("intelWatchBody").innerHTML=`<div class="tablewrap" style="max-height:38vh"><table>
-     <tr><th>Software (inventory)</th><th>Status</th><th>Intel CVEs (top)</th></tr>`+
-     wk.sort((a,b)=>(fu.swIndex[b].weap?1:0)-(fu.swIndex[a].weap?1:0)).map(k=>{const w=fu.swIndex[k];
+     <tr><th>Software (inventory)</th><th>Known from</th><th>Status</th><th>Intel CVEs (top)</th></tr>`+
+     wk.sort((a,b)=>(fu.swIndex[b].weap?1:0)-(fu.swIndex[a].weap?1:0)
+       ||blind(fu.swIndex[b])-blind(fu.swIndex[a])).map(k=>{const w=fu.swIndex[k];
+       const sCol=w.src==="both"||w.src==="scan"?"var(--accent2)":w.src==="listing"?"var(--accent)":"var(--warn)";
        return `<tr><td>${esc(w.name)}</td>
-        <td>${w.weap?'<span class="pill" style="color:var(--bad);border-color:var(--bad)">WEAPONIZED</span> ':""}${w.confirmed?'<span class="pill" style="color:var(--accent2)">confirmed in scans</span>':'<span class="pill warn">not confirmed — check</span>'}</td>
+        <td><span class="pill" style="color:${sCol};border-color:${sCol}">${w.src}</span>${w.src==="listing"&&w.listHosts?` <span style="color:var(--dim);font-size:12px">${w.listHosts} listed host(s)</span>`:""}</td>
+        <td>${w.weap?'<span class="pill" style="color:var(--bad);border-color:var(--bad)">WEAPONIZED</span> ':""}${w.confirmed?'<span class="pill" style="color:var(--accent2)">confirmed in scans</span>':w.src==="listing"?'<span class="pill" style="color:var(--bad);border-color:var(--bad)" title="Documented in your baseline, named by intel, and never scanned — no evidence either way">BLIND SPOT — never scanned</span>':'<span class="pill warn">not confirmed — check</span>'}</td>
         <td class="mono" style="font-size:12px">${w.cves.map(esc).join(", ")}</td></tr>`;}).join("")+`</table></div>`;
  } else wp.style.display="none";
 }
@@ -3411,15 +3358,10 @@ const ASSET_COLS=[
  ["name","Asset Name",170],["ip","IP Address",120],["mac","MAC Address",140],
  ["type","Device Type",120],["os","Operating System",210],["make","Manufacturer",130],
  ["model","Model",130],["serial","Serial Number",130],["location","Location",130],
- ["facility","Facility",110],["ci","CI / Rack",100],["drawing","Drawing",110],
- ["diagram","Interconnect Diagram",150],
+ ["facility","Facility",130],["ci","CI / Rack",120],["drawing","Drawing",120],
+ ["diagram","Interconnect Diagrams",170],
  ["owner","Owner / Custodian",150],["status","Status",110],["criticality","Criticality",110],
  ["inScope","In Scope",90],["lastSeen","Last Scanned",110],["notes","Notes",180]];
-
-/* provenance label for an asset row */
-function assetSrcOf(a){
- return a.fromScan&&a.fromListing?"both":a.fromScan?"scan":a.fromListing?"listing":"manual";
-}
 
 /* Pull anything the scan can prove; leave the rest for a human. */
 function buildAssets(){
@@ -3430,10 +3372,10 @@ function buildAssets(){
        type:S.stig.device[hk]||"",os:h.os||"",make:"",model:"",serial:"",
        location:"",facility:"",ci:"",drawing:"",diagram:"",
        owner:"",status:"Active",criticality:"",inScope:"Y",
-       lastSeen:h.lastSeen||"",notes:"",fromScan:true};
+       lastSeen:h.lastSeen||"",notes:"",fromScan:true,fromListing:false};
    } else {
      const a=S.assets[hk];                      // refresh scan-derived fields only
-     a.fromScan=true;                           // promotes listing-created assets once they scan
+     a.fromScan=true;
      if(h.ip) a.ip=h.ip;
      if(h.mac&&!a.mac) a.mac=h.mac;
      if(h.os) a.os=h.os;
@@ -3457,7 +3399,7 @@ function addManualAsset(){
  if(S.assets[n]){alert("That asset is already listed.");return;}
  S.assets[n]={name:n,ip:"",mac:"",type:"",os:"",make:"",model:"",serial:"",location:"",
    facility:"",ci:"",drawing:"",diagram:"",
-   owner:"",status:"Active",criticality:"",inScope:"Y",lastSeen:"",notes:"Added manually - not scan-detected",fromScan:false};
+   owner:"",status:"Active",criticality:"",inScope:"Y",lastSeen:"",notes:"Added manually - not scan-detected",fromScan:false,fromListing:false};
  renderAssets(); renderRecon(); renderReadiness();
  status(`Added ${n} to the asset inventory.`);
 }
@@ -3471,7 +3413,7 @@ function seedInventoryFromAssets(){
 }
 function exportAssets(){
  const rows=[[S.settings.banner],["Asset Inventory",today()],[],
-   ASSET_COLS.map(c=>c[1]).concat(["Scan Detected","Source"])];
+   ASSET_COLS.map(c=>c[1]).concat(["Scan Detected","Evidence Source"])];
  rows.splice(2,0,[ctrlHeader("assets")]);
  for(const k of assetKeys()){
    const a=S.assets[k];
@@ -3549,6 +3491,21 @@ function readiness(staleDays){
    push(true,false,"Assets not detected by scan",
      manual?`${manual} manually tracked (expected for offline/out-of-scope assets)`:"none recorded — consider whether any exist");
  }
+ // ---- HW/SW baseline listing gates ----
+ if(S.listings.files.length){
+   const sr=swReconcile();
+   const conf=(S.listings.conflicts||[]).length;
+   push(conf===0,true,"Listing field conflicts resolved",
+     conf?`${conf} field(s) where the listing disagrees with scan evidence — resolve on the Assets tab`:"listing agrees with scan evidence");
+   push(sr.drift.length===0,true,"Installed versions match the documented baseline",
+     sr.drift.length?`${sr.drift.length} product(s) drifted off the baseline: ${sr.drift.slice(0,8).map(d=>d.scan.name).join(", ")}`:"no version drift");
+   push(sr.scanOnly.length===0,true,"All detected software is documented",
+     sr.scanOnly.length?`${sr.scanOnly.length} product(s) detected but not in the listing — unauthorized-software candidates`:"everything installed appears in the listing");
+   push(sr.listingOnly.length===0,true,"Listed software confirmed by scan",
+     sr.listingOnly.length?`${sr.listingOnly.length} listed product(s) never confirmed — usually an uncredentialed or out-of-scope host`:"every listed product was confirmed");
+ } else if(nHosts>0)
+   push(false,true,"HW/SW baseline listing loaded",
+     "drop your hardware/software baseline (.xlsx/.csv) on the Overview tab so the inventory reflects more than the scanner can see");
  const unrev=Object.values(S.software).filter(r=>r.include&&!r.rpm&&r.approval==="Not Reviewed").length;
  push(unrev===0,true,"Software approval decisions recorded",
    unrev?`${unrev} included product(s) still Not Reviewed`:"all reviewed");
@@ -3562,20 +3519,6 @@ function readiness(staleDays){
  } else if(nHosts>0)
    push(false,true,"Threat intel fused",
      "load a SASR-E / threat-intel sheet on the Threat Intel tab so remediation priority reflects real-world exploitation");
- if(S.listings.files.length){
-   const sr=swReconcile();
-   push(sr.scanOnly.length===0,true,"Scan-detected software documented in listing",
-     sr.scanOnly.length?`${sr.scanOnly.length} product(s) running but absent from the HW/SW listing: ${sr.scanOnly.slice(0,6).map(x=>x.name).join(", ")}${sr.scanOnly.length>6?"…":""}`:"listing covers everything detected");
-   push(sr.drift.length===0,true,"No listing/scan version drift",
-     sr.drift.length?`${sr.drift.length} product(s) installed at a version off the documented baseline — see Reconciliation`:"installed versions match the listing");
-   push(sr.listingOnly.length===0,true,"Listing software confirmed by scans",
-     sr.listingOnly.length?`${sr.listingOnly.length} listed product(s) never scan-confirmed (uncredentialed or out-of-scope host?)`:"every listed product scan-confirmed");
-   const lc=(S.listings.conflicts||[]).length;
-   push(lc===0,true,"Listing field conflicts resolved",
-     lc?`${lc} field(s) where the listing disagrees with scan evidence — see the mapping report on the Assets tab`:"no conflicts");
- } else if(nHosts>0)
-   push(false,true,"HW/SW listing ingested",
-     "drop your HW/SW baseline listing (.xlsx/.csv) on the Overview tab so the asset and software inventories reflect more than the scans can see");
  const amb=(S.swConsolidation&&S.swConsolidation.ambiguous)?S.swConsolidation.ambiguous.length:0;
  push(amb===0,true,"Software duplicates resolved",
    amb?`${amb} row(s) have no version and multiple versions exist — resolve or exclude`:"no ambiguous rows");
@@ -3608,10 +3551,6 @@ function readiness(staleDays){
    const pols=[...new Set(hkAll.map(k=>(S.hosts[k].scan||{}).policy).filter(Boolean))];
    if(pols.length>1) push(false,true,"Single scan policy across dataset",
      `${pols.length} different policies: ${pols.join(" | ")}`);
-   const au=ingestAudit();
-   push(au.conflicts.length===0,false,"Host association verified (no identity conflicts)",
-     au.conflicts.length?`${au.conflicts.length} asset(s) show conflicting MAC/OS across sources — see Scan Health, Ingest integrity`
-       :`${au.totalEntries} report entr${au.totalEntries===1?"y":"ies"} merged into ${au.assets} asset(s), identities consistent`);
  }
  if((S.trend||[]).length>=2){
    const a=S.trend[S.trend.length-2].stats, b=S.trend[S.trend.length-1].stats;
@@ -3840,7 +3779,6 @@ function renderSoftware(){
  const rpm=keys.filter(k=>S.software[k].rpm).length;
  $("swCards").innerHTML=card(keys.length,"unique products")+card(inc,"included in export")+
    card(keys.length-inc,"excluded",keys.length-inc>0)+
-   (keys.filter(k=>S.software[k].fromListing).length?card(keys.filter(k=>S.software[k].fromListing).length,"in HW/SW listing"):"")+
    (rpm?card(rpm,"OS packages (Linux)"):"");
  // consolidation report
  const cp=$("consolPanel"), rep=S.swConsolidation;
@@ -3860,7 +3798,7 @@ function renderSoftware(){
    }
    $("consolBody").innerHTML=h;
  } else cp.style.display="none";
- let html=`<tr><th>Inc</th><th>#</th><th style="min-width:120px">Approval</th><th style="min-width:110px">Approved By</th><th style="min-width:105px">Appr. Date</th><th style="min-width:115px">Appr. Ref</th><th style="min-width:60px" title="pin approval to this exact version">Pin</th><th style="min-width:90px">Support</th>${SW_COLS.map(c=>`<th style="min-width:${c[2]}px">${esc(c[1])}</th>`).join("")}<th title="scan = detected by the scanner; listing = from a HW/SW listing; both = corroborated">Src</th><th>Hosts</th></tr>`;
+ let html=`<tr><th>Inc</th><th>#</th><th style="min-width:120px">Approval</th><th style="min-width:110px">Approved By</th><th style="min-width:105px">Appr. Date</th><th style="min-width:115px">Appr. Ref</th><th style="min-width:60px" title="pin approval to this exact version">Pin</th><th style="min-width:90px">Support</th>${SW_COLS.map(c=>`<th style="min-width:${c[2]}px">${esc(c[1])}</th>`).join("")}<th style="min-width:70px" title="scan = proven installed; listing = documented but unconfirmed; both = agreed">Source</th><th>Hosts</th></tr>`;
  let n=0, shown=0;
  for(const k of keys){
    const r=S.software[k];
@@ -3890,11 +3828,16 @@ function renderSoftware(){
      <td style="text-align:center"><input type="checkbox" ${r.pinVersion?"checked":""} title="approval applies only to version ${esc(r.version)}" onchange="S.software[${kj}].pinVersion=this.checked;S.software[${kj}].approvedVersion=this.checked?S.software[${kj}].version:'';renderSoftware()"></td>
      <td>${eolCell}${intelBadge}</td>
      ${SW_COLS.map(c=>`<td><input type="text" ${c[0]==="version"?'class="mono"':""} value="${esc(r[c[0]])}" onchange="S.software[${kj}]['${c[0]}']=this.value"></td>`).join("")}
-     <td>${(()=>{const sc=swSrcOf(r);const col=sc==="listing"?"var(--accent)":sc==="manual"?"var(--warn)":"var(--accent2)";
-        return `<span class="pill" style="color:${col};border-color:${col}"${r.listNote?` title="${esc(r.listNote)}"`:""}>${sc}</span>`;})()}</td>
+     <td>${(()=>{const s=swSrcOf(r);
+       const col=s==="both"||s==="scan"?"var(--accent2)":s==="listing"?"var(--accent)":"var(--warn)";
+       const tip=s==="both"?"Documented in a HW/SW listing and confirmed installed by scan"
+         :s==="scan"?"Detected by scan — not in any loaded listing"
+         :s==="listing"?"Documented in a HW/SW listing but no scan confirms it installed"
+         :"Added by hand";
+       return `<span class="pill" title="${esc(tip)}" style="color:${col};border-color:${col}">${s}</span>`;})()}</td>
      <td>${(()=>{const extra=(r.listHosts||[]).filter(h=>!r.hosts.includes(h));
-        const all=r.hosts.map(esc).concat(extra.map(h=>esc(h)+" [listing]")).join("\n");
-        return `<span class="pill" style="cursor:pointer" onclick="this.parentNode.querySelector('.hostlist').style.display=this.parentNode.querySelector('.hostlist').style.display==='block'?'none':'block'">${r.hosts.length}${extra.length?"+"+extra.length:""}</span><div class="hostlist">${all}</div>`;})()}</td></tr>`;
+       const all=r.hosts.concat(extra.map(h=>h+"  (listed, not scan-confirmed)"));
+       return `<span class="pill" style="cursor:pointer" onclick="this.parentNode.querySelector('.hostlist').style.display=this.parentNode.querySelector('.hostlist').style.display==='block'?'none':'block'">${r.hosts.length}${extra.length?`<span style="color:var(--accent)"> +${extra.length}</span>`:""}</span><div class="hostlist">${esc(all.join("\n"))}</div>`;})()}</td></tr>`;
  }
  if(!shown) html+=`<tr><td colspan="${SW_COLS.length+10}" style="color:var(--dim)">${keys.length?"Nothing matches the current filter."+(rpm&&!showOs?" ("+rpm+" Linux OS packages hidden — tick 'show OS packages')":""):"No software evidence yet — load a credentialed scan on the Overview tab."}</td></tr>`;
  $("swTable").innerHTML=html;
@@ -3910,14 +3853,15 @@ function exportSoftware(){
  rows.push(["System Name:",s.swSystemName,"","POC Phone:",s.swPocPhone,"","Reviewed / Updated By:",s.swReviewedBy]);
  rows.push(["DITPR ID:",s.swDitpr,"","POC E-Mail:",s.swPocEmail]);
  rows.push([]);
- rows.push(["#",...SW_COLS.map(c=>c[1]),...APPROVAL_COLS.map(c=>c[1]),"Support Status","Source","Hosts"]);
+ rows.push(["#",...SW_COLS.map(c=>c[1]),...APPROVAL_COLS.map(c=>c[1]),"Support Status","Evidence Source","Hosts"]);
  let n=0;
  for(const k of swKeysSorted()){
    const r=S.software[k]; if(!r.include) continue;
    const e=eolFor(r.name,r.version);
    rows.push([++n,...SW_COLS.map(c=>r[c[0]]),...APPROVAL_COLS.map(c=>r[c[0]]),
      e?(e.state==="expired"?"UNSUPPORTED since "+e.date:e.state==="unknown"?"VERIFY":"supported to "+e.date):"",
-     swSrcOf(r),r.hosts.length]);
+     swSrcOf(r),
+     r.hosts.length]);
  }
  rows.push([]); rows.push([s.banner]);
  dl(`Software_Listing_${today()}.csv`, rows.map(r=>r.map(csvq).join(",")).join("\n"),"text/csv");
@@ -3988,26 +3932,29 @@ function renderAssets(){
  const f=($("assetFilter").value||"").toLowerCase();
  const keys=assetKeys();
  const scanned=keys.filter(k=>S.assets[k].fromScan).length;
+ const listed=keys.filter(k=>S.assets[k].fromListing).length;
  const manual=keys.filter(k=>!S.assets[k].fromScan&&!S.assets[k].fromListing).length;
  const noOwner=keys.filter(k=>!S.assets[k].owner).length;
- const listed=keys.filter(k=>S.assets[k].fromListing).length;
- const conf=(S.listings.conflicts||[]).length;
  $("assetCards").innerHTML=card(keys.length,"assets")+card(scanned,"scan-detected")+
-   (listed?card(listed,"in HW/SW listing"):"")+card(manual,"manually added")+
-   card(noOwner,"no owner set",noOwner>0)+(conf?card(conf,"listing conflicts",true):"");
- const SRC_COLOR={both:"var(--accent2)",scan:"var(--accent2)",listing:"var(--accent)",manual:"var(--warn)"};
- let html=`<tr><th>#</th>${ASSET_COLS.map(c=>`<th style="min-width:${c[2]}px">${esc(c[1])}</th>`).join("")}<th>Src</th></tr>`;
+   (listed?card(listed,"in HW/SW listing"):"")+
+   card(manual,"manually added")+card(noOwner,"no owner set",noOwner>0);
+ let html=`<tr><th>#</th>${ASSET_COLS.map(c=>`<th style="min-width:${c[2]}px">${esc(c[1])}</th>`).join("")}<th>Source</th></tr>`;
  let n=0;
  for(const k of keys){
    const a=S.assets[k];
-   if(f&&!(a.name+" "+a.ip+" "+a.os+" "+a.type+" "+a.owner+" "+a.location+" "+
-           a.make+" "+a.model+" "+a.serial+" "+(a.facility||"")+" "+(a.ci||"")).toLowerCase().includes(f)) continue;
+   if(f&&!(a.name+" "+a.ip+" "+a.os+" "+a.type+" "+a.owner+" "+a.location).toLowerCase().includes(f)) continue;
    n++;
    const kj=JSON.stringify(k).replace(/"/g,"&quot;");
+   const src=assetSrcOf(a);
+   const srcCol=src==="both"||src==="scan"?"var(--accent2)":src==="listing"?"var(--accent)":"var(--warn)";
+   const srcTip=src==="both"?"In the HW/SW listing and confirmed by scan"
+     :src==="scan"?"Scan evidence only — not in any loaded listing"
+     :src==="listing"?"Documented in a HW/SW listing but never scan-confirmed"
+     :"Added by hand";
    html+=`<tr${a.fromScan?"":' style="background:rgba(240,180,41,.06)"'}>
      <td class="mono">${S.hosts[k]?hostLink(k,String(n)):n}</td>
      ${ASSET_COLS.map(c=>`<td><input type="text" ${["ip","mac","serial","lastSeen"].includes(c[0])?'class="mono"':""} value="${esc(a[c[0]])}" onchange="S.assets[${kj}]['${c[0]}']=this.value;renderRecon();renderReadiness()"></td>`).join("")}
-     <td class="mono" style="text-align:center;color:${SRC_COLOR[assetSrcOf(a)]}" title="scan = detected by the scanner; listing = from a HW/SW listing; both = corroborated; manual = hand-entered">${esc(assetSrcOf(a))}</td></tr>`;
+     <td style="text-align:center"><span class="pill" title="${esc(srcTip)}" style="color:${srcCol};border-color:${srcCol}">${src}</span></td></tr>`;
  }
  if(!n) html+=`<tr><td colspan="${ASSET_COLS.length+2}" style="color:var(--dim)">${keys.length?"Nothing matches the filter.":"No assets yet — load scans, or add one manually."}</td></tr>`;
  $("assetTable").innerHTML=html;
@@ -4018,11 +3965,35 @@ function applyInventory(){
  renderRecon(); renderReadiness();
  status(`Inventory applied: ${S.inventory.length} asset(s).`);
 }
+/* Software reconciliation panel: rendered whenever a listing is loaded, independent of
+   the pasted hardware inventory list. */
+function reconSoftwareHtml(){
+ if(!S.listings.files.length) return "";
+ const sr=swReconcile();
+ const chip=(x,extra)=>`<span class="pill" style="margin:2px;display:inline-block">${esc(x.name)}${x.version?" "+esc(x.version):""}${extra||""}</span>`;
+ let h=`<div class="panel"><h2>Software baseline reconciliation</h2>
+   <p>What the scans prove against what the HW/SW listing documents. Products the scan cannot see
+   (uncredentialed hosts, out-of-scope machines) land in the last group &mdash; that is an open
+   question, not a clean result.</p>
+   <div class="cards">${card(sr.matched.length,"listed and confirmed")}${card(sr.drift.length,"version drift",sr.drift.length>0)}
+   ${card(sr.scanOnly.length,"detected, not listed",sr.scanOnly.length>0)}
+   ${card(sr.listingOnly.length,"listed, never confirmed",sr.listingOnly.length>0)}</div></div>`;
+ h+=`<div class="panel"><h2 style="color:var(--warn)">Version drift (${sr.drift.length})</h2>
+   <p>Installed, but at a version the baseline does not document &mdash; the install base has moved off the approved baseline.</p>
+   <div>${sr.drift.map(d=>`<span class="pill" style="margin:2px;display:inline-block" title="listing documents: ${esc(d.listed.map(x=>x.version||"(no version)").join(", "))}">${esc(d.scan.name)} <b>${esc(d.scan.version||"(no version)")}</b> <span style="color:var(--dim)">&ne; ${esc(d.listed.map(x=>x.version||"(none)").join(", "))}</span></span>`).join(" ")||'<span style="color:var(--accent2)">None — installed versions match the baseline.</span>'}</div></div>`;
+ h+=`<div class="panel"><h2 style="color:var(--bad)">Detected by scan, not in the listing (${sr.scanOnly.length})</h2>
+   <p>Unauthorized-software candidates (CM-7, CM-11). Either the baseline is stale or these should not be installed.</p>
+   <div>${sr.scanOnly.map(x=>chip(x,` <span style="color:var(--dim)">${x.hosts.length} host(s)</span>`)).join(" ")||'<span style="color:var(--accent2)">None — everything installed is documented.</span>'}</div></div>`;
+ h+=`<div class="panel"><h2 style="color:var(--warn)">In the listing, never scan-confirmed (${sr.listingOnly.length})</h2>
+   <p>Usually an uncredentialed or out-of-scope host rather than a product that is genuinely absent. Confirm before treating the baseline row as retired.</p>
+   <div>${sr.listingOnly.map(x=>chip(x,(x.listHosts||[]).length?` <span style="color:var(--dim)">${x.listHosts.length} listed host(s)</span>`:"")).join(" ")||'<span style="color:var(--accent2)">None — every listed product was confirmed by scan.</span>'}</div></div>`;
+ return h;
+}
 function renderRecon(){
- let h="";
- if(S.inventory&&S.inventory.length){
+ const swHtml=reconSoftwareHtml();
+ if(!S.inventory||!S.inventory.length){$("reconBody").innerHTML=swHtml;return;}
  const r=reconcile();
- h+=`<div class="cards">${card(r.inv,"in inventory")}${card(r.scanned,"scanned")}
+ let h=`<div class="cards">${card(r.inv,"in inventory")}${card(r.scanned,"scanned")}
    ${card(r.matched,"matched")}${card(r.notScanned.length,"never scanned",r.notScanned.length>0)}
    ${card(r.notInInv.length,"unaccounted",r.notInInv.length>0)}</div>`;
  h+=`<div class="panel"><h2 style="color:var(--warn)">In inventory, never scanned (${r.notScanned.length})</h2>
@@ -4031,26 +4002,7 @@ function renderRecon(){
  h+=`<div class="panel"><h2 style="color:var(--bad)">Scanned, not in inventory (${r.notInInv.length})</h2>
    <p>Unaccounted assets responding on the network. Either add them to inventory or find out what they are.</p>
    <div>${r.notInInv.map(x=>`<span class="pill" style="margin:2px;display:inline-block">${esc(x.name)}${x.ip?" "+esc(x.ip):""}</span>`).join(" ")||'<span style="color:var(--accent2)">None — all hosts accounted for.</span>'}</div></div>`;
- }
- // software reconciliation: only meaningful once a HW/SW listing is loaded
- if(S.listings.files.length){
-   const sr=swReconcile();
-   h+=`<div class="panel"><h2>Software reconciliation &mdash; scan evidence vs HW/SW listing</h2>
-     <div class="cards" style="margin-bottom:10px">${card(sr.matched.length,"matched")}
-       ${card(sr.drift.length,"version drift",sr.drift.length>0)}
-       ${card(sr.scanOnly.length,"detected, not in listing",sr.scanOnly.length>0)}
-       ${card(sr.listingOnly.length,"listed, not scan-confirmed",sr.listingOnly.length>0)}</div>`;
-   if(sr.drift.length){
-     h+=`<p><b style="color:var(--warn)">Version drift</b> &mdash; the installed version differs from the documented baseline:</p>
-       <div class="tablewrap" style="max-height:30vh"><table><tr><th>Software</th><th>Installed</th><th>Listed</th><th>Hosts</th></tr>`+
-       sr.drift.map(d=>`<tr><td>${esc(d.scan.name)}</td><td class="mono">${esc(d.scan.version)}</td><td class="mono" style="color:var(--warn)">${esc(d.listed.map(x=>x.version||"(none)").join("; "))}</td><td class="mono">${d.scan.hosts.length}</td></tr>`).join("")+`</table></div>`;
-   }
-   h+=`<p style="margin-top:10px"><b style="color:var(--bad)">Detected, not in listing (${sr.scanOnly.length})</b> &mdash; running on the network but absent from the documented baseline; candidates for unauthorized-software review or a listing update:</p>
-     <div>${sr.scanOnly.map(x=>`<span class="pill" style="margin:2px;display:inline-block">${esc(x.name)}${x.version?" "+esc(x.version):""}</span>`).join(" ")||'<span style="color:var(--accent2)">None — the listing covers everything detected.</span>'}</div>`;
-   h+=`<p style="margin-top:10px"><b style="color:var(--warn)">Listed, not scan-confirmed (${sr.listingOnly.length})</b> &mdash; documented but never seen by a scan; often an uncredentialed or out-of-scope host rather than a clean removal:</p>
-     <div>${sr.listingOnly.map(x=>`<span class="pill" style="margin:2px;display:inline-block">${esc(x.name)}${x.version?" "+esc(x.version):""}</span>`).join(" ")||'<span style="color:var(--accent2)">None — every listed product is scan-confirmed.</span>'}</div></div>`;
- }
- $("reconBody").innerHTML=h;
+ $("reconBody").innerHTML=h+swHtml;
 }
 
 function exportDelta(){
@@ -4087,19 +4039,17 @@ function exportRecon(){
    ["Status","Asset","Type / IP","Note"]];
  r.notScanned.forEach(i=>rows.push(["In inventory, never scanned",i.name,i.type,i.note]));
  r.notInInv.forEach(h=>rows.push(["Scanned, not in inventory",h.name,h.ip,h.os]));
- S.inventory.filter(i=>Object.keys(S.hosts).includes(i.name)).forEach(i=>rows.push(["Matched",i.name,i.type,i.note]));
+ (S.inventory||[]).filter(i=>Object.keys(S.hosts).includes(i.name)).forEach(i=>rows.push(["Matched",i.name,i.type,i.note]));
  if(S.listings.files.length){
    const sr=swReconcile();
    rows.push([]);
-   rows.push(["--- software reconciliation (scan evidence vs HW/SW listing) ---"]);
-   rows.push(["Summary","Matched",sr.matched.length,"Version drift",sr.drift.length,
-     "Scan-only (not in listing)",sr.scanOnly.length,"Listing-only (not scan-confirmed)",sr.listingOnly.length]);
-   rows.push(["Status","Software","Installed Version(s)","Listed Version(s)","Hosts"]);
-   sr.drift.forEach(d=>rows.push(["VERSION DRIFT",d.scan.name,d.scan.version,
-     d.listed.map(x=>x.version||"(none)").join("; "),d.scan.hosts.length]));
-   sr.scanOnly.forEach(x=>rows.push(["Detected, not in listing",x.name,x.version,"",x.hosts.length]));
+   rows.push(["Software baseline reconciliation — scan evidence vs the documented HW/SW listing"]);
+   rows.push(["Status","Product","Installed version","Listed version","Hosts"]);
+   sr.drift.forEach(d=>rows.push(["Version drift",d.scan.name,d.scan.version,
+     d.listed.map(x=>x.version||"(none)").join(" / "),d.scan.hosts.length]));
+   sr.scanOnly.forEach(x=>rows.push(["Detected by scan, not in listing",x.name,x.version,"",x.hosts.length]));
    sr.listingOnly.forEach(x=>rows.push(["In listing, not scan-confirmed",x.name,"",x.version,(x.listHosts||[]).length]));
-   sr.matched.forEach(x=>rows.push(["Matched",x.name,x.version,x.version,x.hosts.length]));
+   sr.matched.forEach(x=>rows.push(["Listed and confirmed",x.name,x.version,x.version,x.hosts.length]));
  }
  rows.push([]);rows.push([S.settings.banner]);
  dl(`Asset_Reconciliation_${today()}.csv`,rows.map(x=>x.map(csvq).join(",")).join("\n"),"text/csv");
@@ -4185,39 +4135,47 @@ function exportEmassSoftware(){
  const rows=[hdr];
  for(const k of swKeysSorted()){
    const r=S.software[k]; if(!r.include) continue;
-   const sc=swSrcOf(r);
-   const cm=sc==="both"?`Detected on ${r.hosts.length} host(s) via credentialed scan; also documented in HW/SW listing`
-     :sc==="listing"?`From HW/SW listing${(r.listHosts||[]).length?` (${r.listHosts.length} host(s) listed)`:""} — not confirmed by scan`
-     :`Detected on ${r.hosts.length} host(s) via Tenable/ACAS credentialed scan`;
+   const src=swSrcOf(r);
+   const note=src==="listing"
+     ? `From HW/SW baseline listing${(r.listHosts||[]).length?` (${r.listHosts.length} host(s) listed)`:""} — not confirmed by scan`
+     : src==="both"
+     ? `Detected on ${r.hosts.length} host(s) via Tenable/ACAS credentialed scan; also documented in the HW/SW baseline listing`
+     : src==="manual"
+     ? "Added by hand — no scan or listing evidence"
+     : `Detected on ${r.hosts.length} host(s) via Tenable/ACAS credentialed scan`;
    rows.push([r.type,r.vendor,r.name,r.version,r.parent,r.subsystem,r.network,r.hosting,
-     r.deps,r.hash,r.inService,r.uii,r.fy,r.popEnd,r.license,r.term,
-     r.approval==="Not Reviewed"?"":r.approval,cm]);
+     r.deps,r.hash,r.inService,r.uii,r.fy,r.popEnd,r.license,r.term,"",note]);
  }
  dl(`eMASS_Software_Baseline_${today()}.csv`,rows.map(r=>r.map(csvq).join(",")).join("\n"),"text/csv");
  status(`eMASS-shaped software baseline exported (${rows.length-1} rows, no banner row so the header is line 1).`);
 }
+/* Draws from the merged Asset Inventory rather than scan hosts alone, so assets that
+   exist on paper but never scan (and the manufacturer/model/serial/location fields a
+   scan cannot see) make it into the baseline. Provenance rides in Comments. */
 function exportEmassHardware(){
- // Draws from the merged Asset Inventory (scan + HW/SW listing + manual), so hardware
- // that never scans -- switches, standalone stations, spares -- still makes the baseline.
- const hdr=["Component Type","Asset Name","IP Address","MAC Address","Operating System","OS Version",
-   "Manufacturer","Model Number","Serial Number","Location","Facility",
-   "Approval Status","Critical Asset","Last Scan Date","Comments"];
+ const hdr=["Asset Name","IP Address","Operating System","OS Version","Asset Type",
+   "Manufacturer","Model","Serial Number","Location","Facility","CI / Rack",
+   "Criticality","Approval Status","Last Scan Date","Comments"];
  const rows=[hdr];
- for(const k of assetKeys()){
+ const keys=Object.keys(S.assets).length?assetKeys():Object.keys(S.hosts).sort();
+ for(const k of keys){
    const a=S.assets[k];
-   const notes=[];
-   if(S.stig.comments[k]) notes.push(S.stig.comments[k]);
-   if(a.fromScan&&S.hosts[k]&&!S.hosts[k].cred) notes.push("[no credentialed software data]");
-   if(a.ci) notes.push("CI/Rack: "+a.ci);
-   if(a.drawing) notes.push("Drawing: "+a.drawing);
-   if(a.diagram) notes.push("Interconnect: "+a.diagram);
-   notes.push("Source: "+assetSrcOf(a));
-   rows.push([a.type||"",a.name,a.ip||"",a.mac||"",a.os||"","",
-     a.make||"",a.model||"",a.serial||"",a.location||"",a.facility||"",
-     "",a.criticality||"",a.lastSeen||"",notes.join(" | ")]);
+   if(!a){                                        // no curated row yet — fall back to the host
+     const h=S.hosts[k]; if(!h) continue;
+     rows.push([h.name,h.ip||"",h.os||"","",S.stig.device[k]||"","","","","","","","","",
+       h.lastSeen||"",(S.stig.comments[k]||"")+(h.cred?"":" [no credentialed software data]")]);
+     continue;
+   }
+   const h=S.hosts[k];
+   const notes=[S.stig.comments[k]||"",a.notes||"",
+     `[source: ${assetSrcOf(a)}]`,
+     h&&!h.cred?"[no credentialed software data]":"",
+     a.fromScan?"":"[not scan-detected — from listing or manual entry]"].filter(Boolean).join(" ");
+   rows.push([a.name,a.ip||"",a.os||"","",a.type||"",a.make||"",a.model||"",a.serial||"",
+     a.location||"",a.facility||"",a.ci||"",a.criticality||"","",a.lastSeen||"",notes]);
  }
  dl(`eMASS_Hardware_Baseline_${today()}.csv`,rows.map(r=>r.map(csvq).join(",")).join("\n"),"text/csv");
- status(`eMASS-shaped hardware baseline exported (${rows.length-1} assets, merged from scans + listings + manual entries).`);
+ status(`eMASS-shaped hardware baseline exported (${rows.length-1} assets, drawn from the merged asset inventory).`);
 }
 
 function exportAll(){
@@ -4900,50 +4858,6 @@ function exportHostReport(hk){
  status(`Asset report exported for ${h.name}.`);
 }
 
-/* =========================================================================
-   Ingest integrity. Host association rests on the host KEY (short name, or IP
-   when unnamed), and keys can collide: two different machines named WEB01 in
-   different domains merge into one asset with interleaved evidence, and DHCP
-   churn can hand one IP to two assets across scan cycles. Neither error is
-   visible in any normal view -- the merged host just looks busy. This audit
-   compares the identity fields (MAC, OS family, IP) across every source that
-   contributed to each host and flags disagreement instead of assuming it away.
-   ========================================================================= */
-function osFamily(os){
- const o=String(os||"").toLowerCase();
- if(!o) return "";
- if(/windows/.test(o)) return "windows";
- if(/red hat|linux|centos|ubuntu|debian|suse|fedora/.test(o)) return "linux";
- if(/esxi|vmware/.test(o)) return "esxi";
- if(/cisco|ios/.test(o)) return "network";
- return "other";
-}
-function ingestAudit(){
- const conflicts=[], byIp={};
- let totalEntries=0;
- for(const hk of Object.keys(S.hosts)){
-   const h=S.hosts[hk], src=h.src||[];
-   totalEntries+=src.length||1;
-   const macs=[...new Set(src.map(x=>x.mac).filter(Boolean))];
-   if(macs.length>1)
-     conflicts.push({hk,host:h.name,kind:"MAC mismatch",
-       detail:"Sources report different MAC addresses ("+macs.join(" / ")+") under one host key — likely two different machines sharing the short name, merged into one asset.",
-       srcs:src});
-   const fams=[...new Set(src.map(x=>osFamily(x.os)).filter(Boolean))];
-   if(fams.length>1)
-     conflicts.push({hk,host:h.name,kind:"OS family mismatch",
-       detail:"Sources report different operating-system families ("+fams.join(" / ")+") under one host key — evidence from two machines is interleaved on this asset.",
-       srcs:src});
-   const ips=[...new Set(src.map(x=>x.ip).filter(Boolean))];
-   ips.forEach(ip=>{(byIp[ip]=byIp[ip]||new Set()).add(hk);});
-   if(h.ip)(byIp[h.ip]=byIp[h.ip]||new Set()).add(hk);
- }
- const ipShared=[];
- for(const ip in byIp) if(byIp[ip].size>1)
-   ipShared.push({ip,hosts:[...byIp[ip]].map(k=>(S.hosts[k]&&S.hosts[k].name)||k)});
- return {conflicts,ipShared,totalEntries,assets:Object.keys(S.hosts).length,
-   files:S.filesLoaded.filter(f=>f.type==="nessus"||f.type==="csv").length};
-}
 function renderScanHealth(){
  if(!$("shBody")) return;
  $("shCtrl").textContent=ctrlHeader("scanhealth");
@@ -4963,25 +4877,6 @@ function renderScanHealth(){
    card(policies.length,"scan policies",policies.length>1)+
    (oldestFeed!==null?card(oldestFeed+"d","oldest plugin feed",oldestFeed>30):"");
  let h="";
- const au=ingestAudit();
- h+='<div class="panel"><h2 style="color:'+((au.conflicts.length||au.ipShared.length)?"var(--bad)":"var(--accent2)")+'">Ingest integrity</h2>'
-  +'<p>'+au.totalEntries+' report-host entr'+(au.totalEntries===1?"y":"ies")+' across '+au.files+' scan file(s) merged into '+au.assets+' asset(s). Association is by host name (or IP when unnamed); the checks below compare MAC, OS family, and IP across every source that contributed to each asset, so a bad merge is flagged instead of silently blending two machines\u2019 evidence.</p>';
- if(au.conflicts.length){
-   h+='<div class="tablewrap" style="max-height:32vh"><table><tr><th>Asset</th><th>Conflict</th><th>Assessment</th><th>Sources</th></tr>'
-    +au.conflicts.map(c=>'<tr><td class="mono" style="font-weight:600">'+hostLink(c.hk,c.host)+'</td>'
-      +'<td><span class="pill" style="color:var(--bad);border-color:var(--bad)">'+esc(c.kind)+'</span></td>'
-      +'<td style="color:var(--dim);font-size:12px">'+esc(c.detail)+'</td>'
-      +'<td style="font-size:11.5px;color:var(--dim)">'+c.srcs.map(x=>esc((x.file||"?")+" \u2192 "+(x.ip||"")+" "+(x.mac||"")+" "+(x.os||"")).trim()).join("<br>")+'</td></tr>').join("")
-    +'</table></div>';
- }
- if(au.ipShared.length){
-   h+='<p style="margin-top:8px"><b style="color:var(--warn)">'+au.ipShared.length+' IP address(es) appear under more than one asset:</b> '
-    +au.ipShared.map(x=>'<span class="pill warn" style="margin:2px">'+esc(x.ip)+' \u2192 '+esc(x.hosts.join(", "))+'</span>').join(" ")
-    +' <span style="color:var(--dim);font-size:12px">DHCP churn between scan cycles, or a duplicate address — confirm which before treating per-asset counts as exact.</span></p>';
- }
- if(!au.conflicts.length&&!au.ipShared.length)
-   h+='<p style="color:var(--accent2)">No identity conflicts: every asset\u2019s sources agree on MAC, OS family, and IP.</p>';
- h+='</div>';
  if(policies.length>1) h+='<div class="panel"><h2 style="color:var(--warn)">More than one scan policy in this dataset</h2><p>Hosts were scanned under different policies: '+policies.map(esc).join(" &middot; ")+'. Coverage is only comparable across hosts scanned the same way &mdash; worth explaining in the assessment, or re-scanning under one policy.</p></div>';
  h+='<div class="tablewrap"><table><tr><th>Host</th><th>Credentialed</th><th>Auth issue reported</th><th>Scan policy</th><th>Plugin feed</th><th>Feed age</th><th>Scan start</th><th>Duration</th></tr>';
  for(const k of hks){
@@ -5066,6 +4961,7 @@ function vulnByKey(keyFn){
 function vulnByPort(){return vulnByKey(i=>i.ports);}
 function vulnByFamily(){return vulnByKey(i=>[i.family]);}
 function vulnBySubnet(){return vulnByKey(i=>[i.ip?i.ip.split(".").slice(0,3).join(".")+".0/24":"no IP"]);}
+
 /* =========================================================================
    Remediation grouping -- from "50 findings" to "one upgrade".
    A scan reports every Chrome CVE bundle as its own row, so a browser three
@@ -5103,11 +4999,11 @@ const ADVISORY_PATTERNS=[
  [/\bEulerOS-SA-\d{4}-\d+\b/i,            "EulerOS advisory"],
  [/\bFEDORA-\d{4}-[0-9a-f]{6,}\b/i,       "Fedora advisory"],
  [/\bAPSB\d{2}-\d{2,3}\b/i,               "Adobe bulletin"],
- [/\bMFSA\s?\d{4}-\d{2,3}\b/i,           "Mozilla advisory"],
- [/\bVMSA-\d{4}-\d{4}(?:\.\d+)?\b/i,    "VMware advisory"],
+ [/\bMFSA\s?\d{4}-\d{2,3}\b/i,            "Mozilla advisory"],
+ [/\bVMSA-\d{4}-\d{4}(?:\.\d+)?\b/i,      "VMware advisory"],
  [/\bcisco-sa-[a-z0-9]+(?:-[a-z0-9]+)*\b/i,"Cisco advisory"],
- [/\bJSA\d{5,}\b/i,                        "Juniper advisory"],
- [/\bHT\d{6}\b/,                           "Apple security update"],
+ [/\bJSA\d{5,}\b/i,                       "Juniper advisory"],
+ [/\bHT\d{6}\b/,                          "Apple security update"],
  [/\bMS\d{2}-\d{3}\b/i,                   "Microsoft bulletin"]
 ];
 const KB_RE=/\bKB\s?(\d{6,8})\b/i;
@@ -5133,13 +5029,13 @@ function advisoryIn(s){
    scanner appends ("Multiple Vulnerabilities", "- security update"). */
 function cleanProductName(s){
  let t=String(s||"").replace(/\s+/g," ").trim();
- t=t.replace(/\s*\([^()]*\)\s*$/,"");
- t=t.replace(/\s*[-\u2013\u2014:]\s*(?:security|bugfix|enhancement)\s+update.*$/i,"");
+ t=t.replace(/\s*\([^()]*\)\s*$/,"");                                      // trailing (…): advisory, date, CPU quarter
+ t=t.replace(/\s*[-–—:]\s*(?:security|bugfix|enhancement)\s+update.*$/i,"");
  t=t.replace(/\b(?:multiple\s+)?vulnerabilit(?:y|ies)\b.*$/i,"");
  t=t.replace(/\b(?:security|cumulative|critical\s+patch)\s+updates?\b.*$/i,"");
  t=t.replace(/\b(?:remote\s+code\s+execution|denial\s+of\s+service|privilege\s+escalation|information\s+disclosure|arbitrary\s+code\s+execution)\b.*$/i,"");
  t=t.replace(/\s*\((?:x64|x86|64-bit|32-bit)\)\s*$/i,"");
- t=t.replace(/[\s.,;:\u2013\u2014-]+$/,"");
+ t=t.replace(/[\s.,;:–—-]+$/,"");
  return t.trim();
 }
 
@@ -5178,12 +5074,12 @@ const _remedyCache=new Map();
 function remedyOf(f){
  let name="",sol="";
  try{ name=String((f&&f.name)||""); sol=String((f&&f.solution)||"").slice(0,400); }
- catch(e){ return UNPARSEABLE; }
+ catch(e){ return UNPARSEABLE; }   // a value whose own toString() throws
  const ck=name+"\u0000"+sol;
  const hit=_remedyCache.get(ck);
  if(hit) return hit;
  const r=parseRemedy(name,sol,(f&&f.family)||"");
- if(_remedyCache.size>4000) _remedyCache.clear();
+ if(_remedyCache.size>4000) _remedyCache.clear();   // bounded; keys are scanner text
  _remedyCache.set(ck,r);
  return r;
 }
@@ -5191,6 +5087,8 @@ function remedyOf(f){
 const UNPARSEABLE={product:"Unidentified finding",productRaw:"",fixKey:"plugin:",
  fixLabel:"Unidentified finding",kind:"other",target:"",advisory:"",confidence:"low"};
 function parseRemedy(rawName,rawSolution,rawFamily){
+ // Everything, including the initial coercion, sits inside the guard: a finding
+ // name is scanner-supplied and a render must not die on whatever arrives.
  let name="";
  try{
    name=String(rawName||"").replace(/\s+/g," ").trim();
@@ -5201,6 +5099,9 @@ function parseRemedy(rawName,rawSolution,rawFamily){
      product:canonProduct(product),productRaw:product,fixKey,fixLabel,kind,
      target:"",advisory:"",confidence:"high"},extra||{});
 
+   // ---- 1. Distro package advisory: "RHEL 8 : firefox (RHSA-2024:1234)" ----
+   // The package is the product, the advisory is the atomic fix. This shape also
+   // covers multi-package advisories ("kernel, kernel-devel, kernel-headers").
    const seg=name.split(/\s+:\s+/);
    if(seg.length>=2&&DISTRO_WORDS.test(seg[0])&&seg[0].length<=60){
      const adv=advisoryIn(name)||advisoryIn(sol);
@@ -5214,6 +5115,10 @@ function parseRemedy(rawName,rawSolution,rawFamily){
             `Update package ${pkg}${more} on ${seg[0]}`,"package",{confidence:"medium"});
    }
 
+   // ---- 2. Microsoft KB ----
+   // The title's KB is definitive. A KB found only in the solution is used just
+   // when it is unambiguous: several listed KBs mean several possible packages,
+   // so we fall through rather than pick one and overstate the coverage.
    let kb=(name.match(KB_RE)||[])[0];
    if(!kb){
      const all=[...new Set((sol.match(KB_ALL_RE)||[]).map(s=>s.toUpperCase().replace(/\s+/g,"")))];
@@ -5221,27 +5126,36 @@ function parseRemedy(rawName,rawSolution,rawFamily){
    }
    if(kb){
      kb=kb.toUpperCase().replace(/\s+/g,"");
-     const rest=cleanProductName(name.replace(KB_RE,"").replace(/^\s*[:\-\u2013\u2014]\s*/,""))||"Microsoft product";
+     const rest=cleanProductName(name.replace(KB_RE,"").replace(/^\s*[:\-–—]\s*/,""))||"Microsoft product";
      return mk(rest,"kb:"+kb,`Install ${kb} — ${rest}`,"kb",{advisory:kb});
    }
 
+   // ---- 3. Version threshold: one upgrade clears every lower threshold ----
+   // Keyed on the product, not the version, so ten monthly Chrome plugins become
+   // one "upgrade Chrome" item whose target is the highest version demanded.
    const vt=name.match(VER_THRESHOLD_RE);
    if(vt){
      const prod=cleanProductName(vt[1]);
      if(prod&&prod.length>=2&&!/^(the|a|an|version)$/i.test(prod)){
+       // A bulletin id in the title (APSB…, MFSA…) is carried as a reference, not
+       // as the key: one upgrade to the highest target supersedes each month's
+       // bulletin, so keying on the bulletin would split one action into twelve.
        const ref=advisoryIn(name);
        return mk(prod,"upg:"+prod.toLowerCase(),"Upgrade "+prod,"upgrade",
          {target:vt[2],advisory:ref?ref.id:""});
      }
    }
 
+   // ---- 4. Vendor advisory anywhere in the title (Adobe, Mozilla, VMware, Cisco) ----
    const adv=advisoryIn(name);
    if(adv){
+     // Everything left of the advisory reference is the product it applies to.
      const prod=cleanProductName(name.slice(0,adv.at).replace(/[\s(\[,;:-]+$/,""))
        ||cleanProductName(name)||adv.label;
      return mk(prod,"adv:"+adv.id,`Apply ${adv.id} — ${prod}`,"advisory",{advisory:adv.id});
    }
 
+   // ---- 5. Oracle-style quarterly Critical Patch Update ----
    const cpu=name.match(/\((?:[^()]*\b)?(Jan|Apr|Jul|Oct)[a-z]*\s+(\d{4})\s*CPU\)/i)
           ||name.match(/\bCPU\s+(Jan|Apr|Jul|Oct)[a-z]*\s+(\d{4})\b/i);
    if(cpu){
@@ -5250,6 +5164,7 @@ function parseRemedy(rawName,rawSolution,rawFamily){
      return mk(prod,"cpu:"+prod.toLowerCase()+"|"+q,`Apply Oracle CPU ${q} — ${prod}`,"advisory",{advisory:"CPU "+q});
    }
 
+   // ---- 6. Solution text states the upgrade target ----
    const st=sol.match(/\bupgrade\s+to\s+(?:[\w .+-]{0,40}?\s)?version\s+v?(\d[0-9A-Za-z._-]*)/i)
         ||sol.match(/\bupgrade\s+to\s+v?(\d[0-9A-Za-z._-]{2,})/i);
    if(st){
@@ -5258,6 +5173,11 @@ function parseRemedy(rawName,rawSolution,rawFamily){
        return mk(prod,"upg:"+prod.toLowerCase(),"Upgrade "+prod,"upgrade",{target:st[1],confidence:"medium"});
    }
 
+   // ---- 7. No patch signal: a state to correct, not a package to install ----
+   // Config findings keep one group each -- they are genuinely separate work.
+   // A stated non-patch remedy IS a recognised classification, so it is not "low"
+   // confidence -- that label is reserved for findings we genuinely could not read,
+   // which is what the "unparsed" badge and the CSV's confidence column flag.
    const patchy=/\b(patch|update|upgrade|hotfix|service pack|install)\b/i.test(sol);
    const kind=(!patchy||CONFIG_FAMILY_RE.test(fam))?"config":"other";
    const prod=cleanProductName(name)||name;
@@ -5265,6 +5185,8 @@ function parseRemedy(rawName,rawSolution,rawFamily){
      fixLabel:kind==="config"?("Remediate configuration: "+(prod||name)):(prod||name),
      kind,target:"",advisory:"",confidence:kind==="config"?"medium":"low"};
  }catch(e){
+   // Malformed scan text must never break a render. The finding still gets a
+   // group of its own, so it stays visible and countable rather than vanishing.
    return name
      ? {product:name,productRaw:name,fixKey:"plugin:"+name.toLowerCase(),fixLabel:name,
         kind:"other",target:"",advisory:"",confidence:"low"}
@@ -5309,6 +5231,8 @@ function remediationPlan(instances){
  const intelLoaded=!!(S.intel&&Object.keys(S.intel.rows).length);
  return [...g.values()].map(t=>{
    const cves=[...t.cves].sort();
+   // Intel tier is resolved once per action, not per instance -- vulnIntelInfo
+   // walks the whole fusion set and is far too costly to call in the inner loop.
    const ii=intelLoaded?vulnIntelInfo(cves):{tier:"",iavm:[]};
    let score=t.score;
    if(ii.tier==="P1") score*=Number(W.intelP1Multiplier)||1;
@@ -5385,7 +5309,7 @@ function vulnIntelInfo(cves){
  return {tier,iavm};
 }
 function sevPill(sev){return `<span class="pill" style="color:${SEV_COLOR[sev]};border-color:${SEV_COLOR[sev]};font-weight:700">${SEV_NAME[sev]||sev}</span>`;}
-let vulnView="fix";         // fix | product | plugin | host | detail | port | family | subnet      // plugin | host | detail | port | family | subnet
+let vulnView="fix";         // fix | product | plugin | host | detail | port | family | subnet
 let vulnHostFocus="";       // drill-down: restrict to one host
 function setVulnView(v){vulnView=v;vulnHostFocus="";renderVulns();}
 function focusHost(hk){vulnHostFocus=hk;vulnView="detail";renderVulns();
@@ -5434,6 +5358,8 @@ function renderVulns(){
 
  if(vulnView==="fix"){
    const plan=remediationPlan(inst);
+   // Headline: the single action that retires the most risk, stated in the terms
+   // a remediation meeting actually uses -- findings closed, hosts touched.
    const t=plan[0];
    if(t) html+=`<div class="panel" style="border-color:var(--ok-dim)">
      <h2 style="margin-top:0">Top recommendation</h2>
@@ -5567,7 +5493,7 @@ function renderVulns(){
    fix:"One row per <b>remediation action</b>, ranked by the risk it retires — fifty Chrome findings become one upgrade. Actions are grouped only on a real signal (vendor advisory, KB, or version threshold); anything the scan states no fix for is marked <b>unparsed</b> and kept separate rather than merged into a neighbour.",
    product:"One row per <b>software product</b>, so a product three versions behind reads as one exposure rather than fifty. A product showing several fixes needs several patches — different platforms or major versions.",
    plugin:"One row per distinct finding, rolled up across hosts. Click a host count to list them.",
-   host:"One row per asset with its severity mix — SecurityCenter\u2019s IP Summary. Click <b>findings</b> to drill into a single host.",
+   host:"One row per asset with its severity mix — SecurityCenter's IP Summary. Click <b>findings</b> to drill into a single host.",
    detail:"One row per host \u00d7 finding — the flat instance list, filtered live.",
    port:"Findings grouped by the port they were observed on — useful for spotting a single exposed service driving many findings.",
    family:"Findings grouped by Nessus plugin family — separates patch findings from configuration and information-disclosure classes.",
@@ -5668,52 +5594,9 @@ const ACCT_FLAG_LABELS=[["admin","ADMIN","var(--bad)"],["builtin500","BUILT-IN 5
  ["guest","GUEST","var(--warn)"],["pwNeverExpires","PW NEVER EXPIRES","var(--warn)"],
  ["stalePassword","PW NEVER CHANGED","var(--warn)"],["neverLoggedOn","NEVER LOGGED ON","var(--warn)"],
  ["disabled","DISABLED","var(--dim)"],["autoDisabled","AUTO-DISABLED","var(--dim)"]];
-/* Who uses which machine. Inverts the per-host account list into a per-account view:
-   one row per user, the hosts their account exists on, and where they most recently
-   logged on. Only as good as what the scan returned -- an account present on a host
-   is not proof of use, which is why the logon date is shown separately and blanks
-   stay blank. */
-let accView="accounts";   // accounts | users
-function setAccView(v){accView=v;renderAccountAudit();}
-function accountUsers(){
- const m={};
- acctRows().forEach(r=>{
-   const k=r.a.name.toUpperCase();
-   const t=m[k]||(m[k]={name:r.a.name,hosts:[],privileged:false,lastLogon:"",lastHost:"",
-     enabled:false,reported:0});
-   t.hosts.push({host:r.host,hk:r.hk,lastLogon:r.a.lastLogon||"",
-     enabled:!r.a.flags.disabled&&!r.a.flags.autoDisabled,
-     privileged:!!(r.a.flags.admin||r.a.flags.builtin500)});
-   if(r.a.flags.admin||r.a.flags.builtin500) t.privileged=true;
-   if(!r.a.flags.disabled&&!r.a.flags.autoDisabled) t.enabled=true;
-   if(r.a.lastLogon){t.reported++;
-     if(r.a.lastLogon>t.lastLogon){t.lastLogon=r.a.lastLogon;t.lastHost=r.host;}}
- });
- return Object.values(m).sort((a,b)=>(b.lastLogon||"").localeCompare(a.lastLogon||"")
-   ||b.hosts.length-a.hosts.length||a.name.localeCompare(b.name));
-}
-function renderAccountUsers(){
- const q=($("accFilter").value||"").toLowerCase();
- const users=accountUsers().filter(u=>!q||(u.name+" "+u.hosts.map(h=>h.host).join(" ")).toLowerCase().includes(q));
- const anyLogon=users.some(u=>u.lastLogon);
- let h='';
- if(!anyLogon) h+='<div class="panel"><p style="color:var(--warn)">No logon dates were returned by these scans. The account list below still shows which machines each account exists on, but <b>presence is not use</b> — without a logon date this cannot say who actually works on which computer. To capture dates, enable the Windows user-information plugin family (and SSH user enumeration on Linux) in the scan policy and re-scan.</p></div>';
- h+='<div class="tablewrap"><table><tr><th>Account</th><th>Machines</th><th>Most recent logon</th><th>Where</th><th>Status</th></tr>';
- users.forEach(u=>{
-   const age=logonAgeDays(u.lastLogon);
-   h+=`<tr><td class="mono" style="font-weight:600">${esc(u.name)}</td>
-     <td><span class="pill" style="cursor:pointer" onclick="this.parentNode.querySelector('.hostlist').style.display=this.parentNode.querySelector('.hostlist').style.display==='block'?'none':'block'">${u.hosts.length}</span><div class="hostlist">${esc(u.hosts.map(x=>x.host+(x.lastLogon?"  "+x.lastLogon:"")).join("\n"))}</div></td>
-     <td class="mono" style="font-size:12px;color:${age===null?"var(--dim)":age>ACCT_STALE_DAYS?"var(--warn)":"var(--accent2)"}">${u.lastLogon?esc(u.lastLogon)+" ("+age+"d)":'<span style="color:var(--dim)">not reported</span>'}</td>
-     <td class="mono" style="font-size:12px">${u.lastHost?esc(u.lastHost):""}</td>
-     <td>${u.privileged?'<span class="pill" style="color:var(--bad);border-color:var(--bad)">PRIVILEGED</span> ':""}${u.enabled?'<span class="pill" style="color:var(--accent2)">enabled</span>':'<span class="pill" style="color:var(--dim)">disabled</span>'}${u.hosts.length>1?' <span class="pill warn" title="account exists on several machines">'+u.hosts.length+' machines</span>':""}</td></tr>`;});
- if(!users.length) h+='<tr><td colspan="5" style="color:var(--dim)">Nothing matches the current filter.</td></tr>';
- $("accBody").innerHTML=h+'</table></div><p style="color:var(--dim);font-size:12px;margin-top:8px">One row per account across the whole enclave. An account existing on a machine is not evidence anyone used it — the logon date is what supports that claim, and where the scan did not report one the cell stays empty rather than guessing.</p>';
-}
 function renderAccountAudit(){
  if(!$("accBody")) return;
  $("accCtrl").textContent=ctrlHeader("accounts");
- if($("accViews")) $("accViews").innerHTML=[["accounts","By host / account"],["users","By user (who uses what)"]]
-   .map(([k,l])=>`<button class="${accView===k?"":"ghost"}" style="${accView===k?"background:var(--accent);color:#04222c;border-color:var(--accent);font-weight:650":""}" onclick="setAccView('${k}')">${l}</button>`).join("");
  const rows=acctRows();
  const hostsWith=new Set(rows.map(r=>r.host));
  const admins=rows.filter(r=>r.a.flags.admin||r.a.flags.builtin500);
@@ -5721,15 +5604,10 @@ function renderAccountAudit(){
  const pne=rows.filter(r=>r.a.flags.pwNeverExpires&&!r.a.flags.disabled&&!r.a.flags.autoDisabled);
  $("accCards").innerHTML=card(rows.length,"account rows")+card(hostsWith.size,"hosts with account data")+
    card(admins.length,"privileged",admins.length>0)+card(dormant.length,"dormant (enabled, never logged on)",dormant.length>0)+
-   card(pne.length,"pw never expires",pne.length>0)+
-   card(rows.filter(r=>r.a.lastLogon).length,"logon dates reported")+
-   card(rows.filter(r=>{const g=logonAgeDays(r.a.lastLogon);
-     return g!==null&&g>ACCT_STALE_DAYS&&!r.a.flags.disabled&&!r.a.flags.autoDisabled;}).length,
-     "stale logon (>"+ACCT_STALE_DAYS+"d)",true);
+   card(pne.length,"pw never expires",pne.length>0);
  if(!rows.length){$("accBody").innerHTML='<div class="panel"><p style="color:var(--dim)">No account enumeration found in the loaded scans. Confirm scans are credentialed and the user-enumeration plugin families are enabled in the scan policy.</p></div>';return;}
  const f=($("accFilter").value||"").toLowerCase(), fl=$("accFlagged").checked;
- if(accView==="users"){renderAccountUsers();return;}
- let html=`<div class="tablewrap"><table><tr><th>Host</th><th>Account</th><th>Last logon</th><th>Source</th><th>RID</th><th>Groups</th><th>Flags</th><th>Assessment</th></tr>`;
+ let html=`<div class="tablewrap"><table><tr><th>Host</th><th>Account</th><th>Source</th><th>RID</th><th>Groups</th><th>Flags</th><th>Assessment</th></tr>`;
  let shown=0;
  for(const r of rows){
    const flagged=Object.keys(r.a.flags).length>0;
@@ -5738,37 +5616,31 @@ function renderAccountAudit(){
    shown++;
    const pills=ACCT_FLAG_LABELS.filter(([k])=>r.a.flags[k])
      .map(([,l,c])=>`<span class="pill" style="color:${c};border-color:${c};margin:1px">${l}</span>`).join(" ");
-   const age=logonAgeDays(r.a.lastLogon);
    html+=`<tr>
      <td class="mono">${hostLink(r.hk,r.host)}</td>
      <td class="mono" style="font-weight:600">${esc(r.a.name)}</td>
-     <td class="mono" style="font-size:11.5px;color:${age===null?"var(--dim)":age>ACCT_STALE_DAYS?"var(--warn)":"var(--accent2)"}" title="${r.a.lastLogon?age+" days ago":"not reported by the scan — the user-information plugins may not be in the scan policy"}">${r.a.lastLogon?esc(r.a.lastLogon)+" <span style=\"color:var(--dim)\">("+age+"d)</span>":(r.a.flags.neverLoggedOn?'<span style="color:var(--warn)">never</span>':'<span style="color:var(--dim)">not reported</span>')}</td>
      <td style="color:var(--dim)">${esc(r.a.src||"")}</td>
      <td class="mono" style="color:var(--dim)">${esc(r.a.rid||"")}</td>
      <td style="font-size:12px">${esc(r.a.groups.join("; "))}</td>
      <td>${pills||'<span style="color:var(--dim)">—</span>'}</td>
      <td style="color:var(--dim);font-size:12px">${esc(acctAssess(r.a))}</td></tr>`;
  }
- if(!shown) html+=`<tr><td colspan="8" style="color:var(--dim)">Nothing matches the current filter.</td></tr>`;
+ if(!shown) html+=`<tr><td colspan="7" style="color:var(--dim)">Nothing matches the current filter.</td></tr>`;
  $("accBody").innerHTML=html+`</table></div>
   <p style="color:var(--dim);font-size:12px;margin-top:8px">Flags reflect the moment of scan. Reconcile against the Account Management Plan: privileged rows should each map to an authorized privileged user, and dormant enabled accounts are the AC-2(3) exceptions to disable or justify.</p>`;
 }
 function exportAccountAudit(){
  const rows0=acctRows();
  const rows=[[S.settings.banner],["Account Audit — scan-enumerated accounts",today()],[ctrlHeader("accounts")],[],
-   ["Host","Account","Last Logon","Days Since Logon","Source","RID","Groups","Privileged","Disabled","Never Logged On",
+   ["Host","Account","Source","RID","Groups","Privileged","Disabled","Never Logged On",
     "Password Never Expires","Password Never Changed","Assessment"]];
- rows0.forEach(r=>{const a=r.a; const g=logonAgeDays(a.lastLogon);
-   rows.push([r.host,a.name,a.lastLogon||"",g===null?"":g,a.src||"",a.rid||"",a.groups.join("; "),
+ rows0.forEach(r=>{const a=r.a;
+   rows.push([r.host,a.name,a.src||"",a.rid||"",a.groups.join("; "),
      (a.flags.admin||a.flags.builtin500)?"YES":"",
      (a.flags.disabled||a.flags.autoDisabled)?"YES":"",
      a.flags.neverLoggedOn?"YES":"",a.flags.pwNeverExpires?"YES":"",
      a.flags.stalePassword?"YES":"",acctAssess(a)]);});
- if(!rows0.length) rows.push(["No account enumeration in loaded scans","","","","","","","","","","","",""]);
- rows.push([]);rows.push(["--- by user: which machines each account appears on ---"]);
- rows.push(["Account","Machines","Machine List","Most Recent Logon","Where","Privileged","Enabled"]);
- accountUsers().forEach(u=>rows.push([u.name,u.hosts.length,u.hosts.map(x=>x.host).join("; "),
-   u.lastLogon||"",u.lastHost||"",u.privileged?"YES":"",u.enabled?"YES":""]));
+ if(!rows0.length) rows.push(["No account enumeration in loaded scans","","","","","","","","","",""]);
  rows.push([]);rows.push([S.settings.banner]);
  dl(`Account_Audit_${today()}.csv`,rows.map(r=>r.map(csvq).join(",")).join("\n"),"text/csv");
  status(`Exported ${rows0.length} account row(s).`);
@@ -5913,15 +5785,14 @@ async function loadSession(f){
      S.hosts[k].findings=S.hosts[k].findings||{};
      S.hosts[k].accounts=S.hosts[k].accounts||{};
      S.hosts[k].scan=S.hosts[k].scan||{};
-     S.hosts[k].src=S.hosts[k].src||[];
      for(const p in S.hosts[k].findings){const ff=S.hosts[k].findings[p];ff.ports=ff.ports||[];ff.family=ff.family||"";}}
    S.software=S.software||{};
    S.assets=S.assets||{};
    S.stigResults=S.stigResults||{};
-   S.listings=S.listings&&S.listings.files?S.listings:emptyListings();
    S.trend=Array.isArray(S.trend)?S.trend:[];
    S.intel=S.intel&&S.intel.rows?S.intel:emptyIntel();
    S.intel.scoreSource=S.intel.scoreSource||"blended";
+   S.listings=S.listings&&S.listings.files?S.listings:emptyListings();
    invalidateFusion();
    runDetection(); buildSoftware(); buildAssets(); applyListings(); renderAll();
    status(`Session restored (saved ${obj.meta.saved||"unknown"}).`);
@@ -5942,7 +5813,6 @@ const HELP = {
    lead:"Your home base. Load scan exports, watch the readiness checklist, and export every artifact from one place. Nothing leaves this machine — all parsing happens in your browser.",
    steps:[
      "Click <b>Load scans</b> (top right) or drag files onto the drop zone. A <code>.nessus</code> export is best; a Tenable CSV works if it includes the <b>Plugin Output</b> column.",
-     "Drop in your <b>HW/SW baseline listings</b> too (.xlsx/.csv) — hardware rows enrich the Asset Inventory with make/model/serial/location/facility, software rows join the Software Listing, and reconciliation shows where scans and paperwork disagree.",
      "Open <b>Settings</b> once and fill the details a scan can't provide (system identity, registration fields, marking banner).",
      "Recommended: load a threat-intel sheet (SASR-E or similar, .xlsx/.csv) on the <b>Threat Intel</b> tab — it fuses with scan findings and prioritizes remediation by real-world exploitation.",
      "Work down the readiness checklist until the amber warnings clear.",
@@ -5977,9 +5847,7 @@ const HELP = {
  assets:{name:"Asset Inventory",
    lead:"One row per asset — the hardware inventory. Scan-derived fields refresh automatically; everything else you fill once.",
    steps:[
-     "Load your <b>HW/SW baseline listing</b> (.xlsx/.csv) — manufacturer, model, serial, location, facility, CI/rack, and drawing references fill in automatically. Columns map by name through <b>listingAliases</b>; the mapping report shows exactly what was recognized.",
-     "Listings fill blanks and never overwrite scan evidence or your edits — disagreements (a serial that doesn't match, a different model) appear as flagged conflicts for a human call.",
-     "Fields the listing doesn't carry (owner, criticality) still need a human. Fill them; they persist.",
+     "Fields like manufacturer, model, serial, and owner can't come from a scan. Fill them; they persist.",
      "Add assets that never scan (powered-off spares, standalone stations, out-of-scope gear) with <b>Add asset not detected by scan</b>.",
      "<b>Refresh from scans</b> re-pulls IP / OS / last-seen without touching your manual entries."],
    proves:"Component inventory kept current and reconciled (CM-8)."},
@@ -6001,11 +5869,14 @@ const HELP = {
    proves:"Threat-informed vulnerability management (RA-5, SI-5): remediation ordered by exploitation reality, with the reasoning on every row.",
    warn:"Intel fusion needs CVE-bearing scan findings — load <code>.nessus</code> exports (or a Tenable CSV with a CVE column). Prioritization guides remediation order; it never downgrades a finding out of existence."},
  vulns:{name:"Vulnerabilities",
-   lead:"Every severity-rated finding from the scans, grouped by weakness so one issue on thirty hosts is one row — including configuration findings that carry no CVE and so never appear on the Threat Intel tab.",
+   lead:"Every severity-rated finding from the scans, grouped by the action that closes it — fifty Chrome findings are one upgrade, not fifty problems — including configuration findings that carry no CVE and so never appear on the Threat Intel tab.",
    steps:[
+     "Start on <b>Remediation Plan</b>: one row per action that closes findings, ranked by the risk it retires, with the single highest-value action stated above the table. That is the answer to “what do we do first”.",
+     "<b>Software Summary</b> answers the neighbouring question — which products drive the exposure. A product showing several fixes needs several patches; different platforms and major versions genuinely differ.",
+     "Actions merge only on a real signal in the scan data (vendor advisory, Microsoft KB, or version threshold). A finding that states no fix is marked <b>unparsed</b> and kept on its own — a longer list beats claiming a patch closes something it does not.",
      "Read top-down: Critical and exploit-available rows first. Where intel is loaded, the fused tier and IAVM references appear per row.",
      "Filter by severity or \u201cexploitable only\u201d to build a working list for a remediation meeting.",
-     "<b>Export POA&amp;M draft</b> to turn open findings into line items — weakness, source, severity, and affected assets prefilled; POC, resources, dates, and milestones left for the ISSM.",
+     "<b>Export remediation plan</b> for the ranked action list. <b>Export POA&amp;M draft</b> turns open findings into line items — weakness, source, severity, and affected assets prefilled; POC, resources, dates, and milestones left for the ISSM. The recommended fix rides in the POA&amp;M Comments column, so the eMASS layout is unchanged.",
      "Pivot with the view selector: <b>IP Summary</b> for per-asset posture, <b>Detail List</b> for the flat instance view, or group by port, plugin family, or subnet. Filters carry across every view.",
      "On an IP Summary row, click <b>findings</b> to drill into that host alone; <b>clear focus</b> returns to the full set.",
      "Watch the <b>Age</b> column — days since the vendor published a fix. Rows marked <b>!</b> are past the remediation window in Detection Config &rarr; <code>slaDays</code>; set those to your actual tasking.",
@@ -6070,7 +5941,6 @@ const HELP = {
    steps:[
      "Paste your real asset list — one per line, or <code>Hostname, Type, Note</code>. It should come from <b>outside</b> the scan data.",
      "Apply it, then read the two panels: in inventory but never scanned (a coverage gap), and scanned but not in inventory (unaccounted).",
-     "With a HW/SW listing loaded, the <b>software reconciliation</b> panel appears too: version drift, software running but undocumented, and software documented but never scan-confirmed.",
      "No list yet? <b>Seed from Asset Inventory</b> for a starting draft, curate it, then maintain it deliberately."],
    proves:"Inventory completeness and scan coverage (CM-8(3), RA-5). A list built only from scan results can never reveal an asset that failed to scan — which is the main thing worth catching."},
  settings:{name:"Settings",
@@ -6140,7 +6010,6 @@ const GLOSSARY=[
  ["MAC Level","Mission Assurance Category","A system's mission-criticality tier (I/II/III). A required registration-form field, set in Settings."],
  ["C-I-A","Confidentiality, Integrity, Availability","The three impact ratings (e.g. Low/Moderate/High) recorded on the registration form."],
  ["Burndown","Findings closing over time","Whether open findings are decreasing cycle over cycle. A flat or rising burndown with heavy remediation activity usually means new findings are arriving as fast as old ones close."],
- ["HW/SW Listing","Hardware/Software baseline listing","A documented inventory spreadsheet (often combined, with a HW/SW type column) carrying make, model, serial, location, software names, versions, and vendors. Ingested here to enrich the Asset Inventory and Software Listing and reconciled against scan evidence."],
  ["Baseline","Reference snapshot","A prior cycle's saved session used to diff against the current scans on the Changes tab, producing a dated change record."],
  ["Ephemeral / dynamic ports","Ports 49152–65535","Transient ports the OS assigns to outbound RPC connections. Not registrable services, so they're excluded from PPSM by default."],
  ["EOL / EOS","End of Life / End of Support","The date a vendor stops supporting a product. Past it, the product is a documented risk (SA-22). The Unsupported tab flags these."],
@@ -6320,12 +6189,6 @@ function loadDemoData(){
    "  - mainttech");
  acctIngest(getHost("WKSTN-001"),"Microsoft Windows - Local Users Information : Disabled accounts",
    "  - Guest");
- acctIngest(getHost("WKSTN-001"),"Microsoft Windows - Local Users Information : Last logon",
-   "User : opslead\nLast logon : 2026/07/29 08:14\nUser : Administrator\nLast logon : 2026/06/02 17:40\nUser : svc-scanner\nLast logon : 2026/07/31 02:00");
- acctIngest(getHost("WKSTN-002"),"Microsoft Windows SMB Use Host SID to Enumerate Local Users",
-   "  - Administrator (id 500, Administrator account)\n  - opslead (id 1001)\n  - jdoe (id 1003)");
- acctIngest(getHost("WKSTN-002"),"Microsoft Windows - Local Users Information : Last logon",
-   "User : jdoe\nLast logon : 2026/07/30 07:55\nUser : opslead\nLast logon : 2026/03/11 09:02");
  acctIngest(getHost("WKSTN-001"),"Microsoft Windows Enumerate Local Group Memberships",
    "Group Name : Administrators\n  - WKSTN-001\\Administrator\n  - WKSTN-001\\opslead");
  acctIngest(getHost("LNX-DB01"),"Linux User List Enumeration",
@@ -6352,29 +6215,23 @@ function loadDemoData(){
     ["CVE-2019-0708","Microsoft","Remote Desktop Services","BlueKeep: pre-authentication remote code execution in Remote Desktop Services.","2019-05-14","9.8","99","Very Critical","Yes","Network","None","APT28; Kimsuky","RU; KP","2019-A-0166","97"],
     ["CVE-2023-25690","Apache","HTTP Server","mod_proxy HTTP request smuggling enabling access-control bypass.","2023-03-07","9.8","72","High","No","Network","None","","","2023-A-0122","64"],
     ["CVE-2023-0286","OpenSSL","OpenSSL","X.400 address type confusion in X.509 GeneralName processing.","2023-02-08","7.4","55","Medium","No","Network","None","","","","41"],
-    ["CVE-2024-21068","Oracle","Java SE","Difficult-to-exploit vulnerability in the Java SE Hotspot component.","2024-04-16","7.5","31","Low","No","Network","None","","","","22"]],[]);
+    ["CVE-2024-21068","Oracle","Java SE","Difficult-to-exploit vulnerability in the Java SE Hotspot component.","2024-04-16","7.5","31","Low","No","Network","None","","","","22"],
+    // deliberate blind-spot case: this product is in the HW/SW listing on a standalone
+    // workstation that never scans, so intel names it but no finding can confirm it
+    ["CVE-2024-23123","Autodesk","AutoCAD","Out-of-bounds write parsing a crafted DWG file leading to code execution.","2024-04-18","7.8","78","High","Yes","Local","None","","","2024-A-0251","71"]],[]);
  }
  // a small combined HW/SW baseline listing, run through the real ingestion path
  // (unnamed HW/SW column A, duplicate Description headers -- the shapes real listings have)
  if(!S.listings.files.length){
    ingestListingRows("(demo HW/SW listing)",[
-    ["","Facility","Description","CI (Rack)","Drawing","Description","Interconnect Diagrams","Location (Room)","Software","Version","Manufacturer","Model Number","Serial Number","Operating System","Approval Status","Hostname"],
-    ["HW","HQ Bldg 2","Engineering workstation","R1","DWG-1001","Dell Precision 3660","ICD-01","Rm 214","","","Dell Technologies","Precision 3660","7Q2XYZ1","","","WKSTN-001"],
-    ["HW","HQ Bldg 2","Engineering workstation","R1","DWG-1001","Dell Precision 3660","ICD-01","Rm 214","","","Dell Technologies","Precision 3660","7Q2XYZ2","","","WKSTN-002"],
-    ["HW","HQ Bldg 2","Domain controller","R2","DWG-1002","Dell PowerEdge R750","ICD-01","Rm 120","","","Dell Technologies","PowerEdge R750","J8KL3M2","","","SVR-DC01"],
-    ["HW","HQ Bldg 2","Core switch (out of scan scope)","R2","DWG-1003","Cisco Catalyst 9300","ICD-02","Rm 120","","","Cisco Systems, Inc.","C9300-24T","FOC2345X0AB","","","SW-CORE01"],
-    // paperwork says this laptop was upgraded to Windows 11; the scan still sees Windows 10.
-    // The listing does NOT overwrite scan evidence -- it raises a conflict for a human call.
-    ["HW","HQ Bldg 2","Field laptop","R1","DWG-1004","Dell Latitude 5540","ICD-01","Rm 214","","","Dell Technologies","Latitude 5540","LT1007SN","Microsoft Windows 11 Enterprise","","LT-1007"],
-    ["HW","HQ Annex","Standalone media station (no network)","R4","DWG-1010","HP Z2 G9","","Rm 003","","","HP Inc.","Z2 Tower G9","HPZ2G9001","","",""],
-    ["SW","HQ Bldg 2","Web browser","","","","","","Google Chrome","126.0.6478.127","Google LLC","","","","Approved","WKSTN-001"],
-    ["SW","HQ Bldg 2","Web browser (ESR track)","","","","","","Mozilla Firefox","115.12.0","Mozilla Foundation","","","","Approved","WKSTN-001"],
-    ["SW","HQ Bldg 2","Endpoint protection","","","","","","Microsoft Defender Antivirus","","Microsoft Corporation","","","","Approved","WKSTN-001"],
-    // documented at 22.01; the scan finds 23.01 installed -- version drift off the baseline
-    ["SW","HQ Bldg 2","Archive utility","","","","","","7-Zip","22.01","Igor Pavlov","","","","Approved","WKSTN-001"],
-    ["SW","HQ Bldg 2","PDF reader","","","","","","Adobe Acrobat Reader DC","24.002.20933","Adobe Inc.","","","","Approved",""],
-    ["SW","HQ Annex","CAD package on the standalone media station","","","","","","AutoCAD","2024.1","Autodesk, Inc.","","","","Approved",""],
-    ["SW","HQ Bldg 2","Packet analyzer - approval revoked, pending removal","","","","","","Wireshark","4.2.5","Wireshark Foundation","","","","Denied","WKSTN-002"]],[]);
+    ["","Facility","Description","CI (Rack)","Drawing","Description","Interconnect Diagrams","Location (Room)","Software","Version","Manufacturer","Model Number","Serial Number","Hostname"],
+    ["HW","HQ Bldg 2","Engineering workstation","R1","DWG-1001","Dell Precision 3660","ICD-01","Rm 214","","","Dell Technologies","Precision 3660","7Q2XYZ1","WKSTN-001"],
+    ["HW","HQ Bldg 2","Engineering workstation","R1","DWG-1001","Dell Precision 3660","ICD-01","Rm 214","","","Dell Technologies","Precision 3660","7Q2XYZ2","WKSTN-002"],
+    ["HW","HQ Bldg 2","Domain controller","R2","DWG-1002","Dell PowerEdge R750","ICD-01","Rm 120","","","Dell Technologies","PowerEdge R750","J8KL3M2","SVR-DC01"],
+    ["HW","HQ Bldg 2","Core switch (out of scan scope)","R2","DWG-1003","Cisco Catalyst 9300","ICD-02","Rm 120","","","Cisco Systems, Inc.","C9300-24T","FOC2345X0AB","SW-CORE01"],
+    ["SW","HQ Bldg 2","Web browser","","","","","","Google Chrome","126.0.6478.127","Google LLC","","","WKSTN-001"],
+    ["SW","HQ Bldg 2","PDF reader","","","","","","Adobe Acrobat Reader DC","24.002.20933","Adobe Inc.","","",""],
+    ["SW","HQ Bldg 2","CAD package on standalone workstation","","","","","","AutoCAD","2024.1","Autodesk, Inc.","","",""]],[]);
  }
  invalidateFusion();
  mergeHostsByIp(); rebuildPPSMFromHosts();
